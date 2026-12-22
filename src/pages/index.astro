@@ -1,0 +1,23 @@
+---
+import { getCollection } from 'astro:content';
+import Base from '../layouts/Base.astro';
+import BluffTrace from '../components/BluffTrace.astro';
+import { site, longDate } from '../site';
+const posts = (await getCollection('posts')).sort((a, b) => +b.data.date - +a.data.date);
+---
+<Base>
+  <main id="main" class="home">
+    <BluffTrace />
+    <p class="traceNote">A program teaching itself how often to bluff. Each round swings, but the average settles.</p>
+    <h1>Notes on games, maths and machine learning</h1>
+    <ul class="posts">
+      {posts.map((p) => (
+        <li>
+          <time datetime={p.data.date.toISOString().slice(0, 10)}>{longDate(p.data.date)}</time>
+          <h2><a href={`/posts/${p.id}/`}>{p.data.title}</a></h2>
+          <p>{p.data.description}</p>
+        </li>
+      ))}
+    </ul>
+  </main>
+</Base>

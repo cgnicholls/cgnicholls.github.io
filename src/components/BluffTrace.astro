@@ -1,0 +1,32 @@
+---
+// The picture on the home page: two learners in the bluffing game from the Coup
+// post. The faint line is how often one of them bluffs in each round, the strong
+// line its average so far, which settles on 1 in 8.
+const p = 1 / 3, quiet = 1, claim = 3, caught = 5, rounds = 900;
+const W = 1200, H = 200;
+let q = 0, b = 0, a = 0, c = 0, sum = 0;
+const now: string[] = [], avg: string[] = [];
+for (let t = 1; t <= rounds; t++) {
+  const [Q, B, A, C] = [q, b, a, c].map((r) => Math.max(r, 0));
+  const bluff = Q + B > 0 ? B / (Q + B) : 0.5;
+  const doubt = A + C > 0 ? C / (A + C) : 0.5;
+  sum += bluff;
+  const eb = (1 - doubt) * claim - doubt * caught;
+  const v = (1 - bluff) * quiet + bluff * eb;
+  q += (1 - p) * (quiet - v);
+  b += (1 - p) * (eb - v);
+  const la = -claim * (p + (1 - p) * bluff);
+  const lc = -caught * (p - (1 - p) * bluff);
+  const w = (1 - doubt) * la + doubt * lc;
+  a += la - w;
+  c += lc - w;
+  const x = (((t - 1) / (rounds - 1)) * W).toFixed(1);
+  const y = (r: number) => (H - 4 - r * (H - 8)).toFixed(1);
+  now.push(`${x} ${y(bluff)}`);
+  avg.push(`${x} ${y(sum / t)}`);
+}
+---
+<svg class="trace" viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" aria-hidden="true">
+  <path class="now" d={`M${now.join('L')}`} />
+  <path class="avg" d={`M${avg.join('L')}`} />
+</svg>

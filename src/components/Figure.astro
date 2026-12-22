@@ -1,0 +1,5 @@
+---
+// A picture or chart with a caption: <Figure caption="..."><MyChart /></Figure>
+const { caption } = Astro.props;
+---
+<figure><slot />{caption && <figcaption>{caption}</figcaption>}</figure>

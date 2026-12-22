@@ -1,0 +1,44 @@
+---
+import '@fontsource-variable/stix-two-text';
+import '@fontsource-variable/stix-two-text/wght-italic.css';
+import '@fontsource-variable/instrument-sans';
+import '../styles/site.css';
+import { site } from '../site';
+
+interface Props { title?: string; description?: string; image?: string; type?: string }
+const { title, description = site.description, image = '/share.png', type = 'website' } = Astro.props;
+const full = title ? `${title} | ${site.name}` : site.name;
+const url = new URL(Astro.url.pathname, Astro.site);
+---
+<!doctype html>
+<html lang="en-GB">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{full}</title>
+    <meta name="description" content={description} />
+    <meta name="referrer" content="strict-origin-when-cross-origin" />
+    <link rel="canonical" href={url} />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate" type="application/rss+xml" title={site.name} href="/rss.xml" />
+    <link rel="sitemap" href="/sitemap-index.xml" />
+    <meta property="og:title" content={title ?? site.name} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content={type} />
+    <meta property="og:url" content={url} />
+    <meta property="og:image" content={new URL(image, Astro.site)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the text</a>
+    <header class="bar">
+      <a class="name" href="/">{site.name}</a>
+      <nav aria-label="Main">
+        <a href={site.github}>GitHub</a>
+        <a href="/rss.xml">RSS</a>
+      </nav>
+    </header>
+    <slot />
+  </body>
+</html>

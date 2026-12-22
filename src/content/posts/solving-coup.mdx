@@ -1,0 +1,596 @@
+---
+title: "Teaching a computer to bluff: solving two-player Coup"
+description: How a small program learned when to lie and when to call a lie, and why it is so hard to beat.
+date: 2026-12-22
+image: /share-coup.png
+---
+
+import Figure from '../../components/Figure.astro';
+import RegretToy from '../../charts/coup/RegretToy.jsx';
+import FiveSteps from '../../charts/coup/FiveSteps.jsx';
+import TurnTree from '../../charts/coup/TurnTree.jsx';
+import OneRound from '../../charts/coup/OneRound.jsx';
+import BeliefSwing from '../../charts/coup/BeliefSwing.jsx';
+import BluffScored from '../../charts/coup/BluffScored.jsx';
+import ListUpdate from '../../charts/coup/ListUpdate.jsx';
+import PromiseChoice from '../../charts/coup/PromiseChoice.jsx';
+import PromiseLeak from '../../charts/coup/PromiseLeak.jsx';
+import WholeGame from '../../charts/coup/WholeGame.jsx';
+import ValueNetwork from '../../charts/coup/ValueNetwork.jsx';
+import TrainingLoop from '../../charts/coup/TrainingLoop.jsx';
+import BluffRates from '../../charts/coup/BluffRates.jsx';
+import LearningProgress from '../../charts/coup/LearningProgress.jsx';
+import SimpleOpponents from '../../charts/coup/SimpleOpponents.jsx';
+import ExploiterSteps from '../../charts/coup/ExploiterSteps.jsx';
+import OpeningMoves from '../../charts/coup/OpeningMoves.jsx';
+import AnsweringClaims from '../../charts/coup/AnsweringClaims.jsx';
+import CardWinRates from '../../charts/coup/CardWinRates.jsx';
+import MoreData from '../../charts/coup/MoreData.jsx';
+
+Coup is a card game about lying. You hold two hidden cards, claim to hold whichever ones suit you, and dare the other player to call your bluff.
+
+Working with Claude, Anthropic’s AI model, I built a program that plays the two-player version close to perfectly. (“We” in this post means the two of us.) The best opponent we could construct, one that knows the program’s exact strategy and how it will react to anything, gains only about 2 percentage points of win rate against it. You can [play it here](/coup/).
+
+Nobody told it how to bluff. It worked out how often to lie, and how often to call a lie, from about nine million practice positions and three and a half hours of computing on two ordinary processor cores.
+
+## The game, and why bluffing makes it hard
+
+The deck has 15 cards: three copies each of five characters. You are dealt two, face down. The first player starts with one coin and the second with two. Lose both cards and you are out.
+
+On your turn you take one action. Anyone can take the first three. The stronger ones belong to a character. If you start a turn with ten coins or more, you must Coup.
+
+| Action | Needs | Effect | Blocked by |
+| --- | --- | --- | --- |
+| Income | nothing | Take 1 coin | nobody |
+| Foreign Aid | nothing | Take 2 coins | Duke |
+| Coup | 7 coins | Opponent loses a card | nobody |
+| Tax | Duke | Take 3 coins | nobody |
+| Assassinate | Assassin, 3 coins | Opponent loses a card | Contessa |
+| Steal | Captain | Take 2 of the opponent’s coins | Captain, Ambassador |
+| Exchange | Ambassador | Draw two cards, keep the ones you like | nobody |
+
+The catch is that nobody checks. You can take Tax with no Duke in sight, or stop an assassination with a Contessa you do not have. The other player can let it pass or challenge you. If you were lying, you lose a card. If you were telling the truth, they lose one, and you swap the card you showed for a fresh one.
+
+Two things make this harder for a computer than chess.
+
+- **There is no single right move.** A player who never bluffs gives their cards away, and one who always bluffs gets caught. Good play is a set of probabilities: with this hand, in this spot, claim the Duke about a third of the time.
+- **A position has no value on its own.** A chess board tells you everything. In Coup, what a position is worth depends on what you think they hold and what they think you hold. Every claim that goes unchallenged shifts those beliefs.
+
+## What it means to solve a game like this
+
+Solving Coup means finding a strategy that cannot be beaten on average, even by an opponent who knows it. Every finite two-player game where one side’s gain is the other’s loss has one. It is called a Nash equilibrium. In rock-paper-scissors it is the familiar one: play each a third of the time.
+
+An equilibrium strategy is defensive. It does not hunt for your particular mistakes. It offers you nothing to exploit, and it collects when you go wrong.
+
+To measure how close we are, we use **exploitability**. Fix our strategy and publish it. Let an opponent study it and work out the best possible reply, hand by hand. Exploitability is how far above 50% that opponent’s win rate gets, averaged over going first and going second. A perfect strategy scores zero.
+
+Our first version scored 5.3 points. The final one scores 2.1, so an opponent with complete knowledge of it would win about 52 games in 100.
+
+There is a catch in that number. Finding the perfect reply is itself an enormous calculation, so our exploiter skips lines of play that come up less than about 3 times in 10,000. When we let it look at lines three times rarer, it found a little more: 2.4 points. Read the score as “at least 2”, not as exactly 2.1.
+
+## Learning from regret
+
+Everything here rests on one simple rule: after each round, do more of whatever you wish you had done. It is called **regret matching**, and a toy version of Coup shows how it works.
+
+Suppose you hold a Duke one time in three. You can quietly take 1 coin, or claim the Duke and take 3. The other player can let the claim go or challenge it, and whoever turns out to be wrong pays the other 5. With a real Duke you always claim. So only two numbers matter: how often you claim without one, and how often they challenge.
+
+Now let two learners play each other. After every round, each one asks of every option: how much better would I have done if I had picked this instead? It adds the answer to a running total, that option’s **regret**. In the next round it plays each option in proportion to its regret so far, treating negative totals as zero.
+
+$$
+\text{chance of playing } a \;=\; \frac{\max(R(a),\,0)}{\sum_b \max(R(b),\,0)}
+$$
+
+Both start at 50:50. Challenges are common, so bluffs lose money and the first learner stops bluffing. Now every claim is honest, so challenging is a mistake, and the second learner slowly stops challenging. That makes bluffing pay again, so the bluffs return, and then the challenges do. They chase each other round in circles.
+
+<Figure caption="Toy game with one claim and one challenge. 1,000 rounds of plain regret matching."><RegretToy /></Figure>
+
+The average over all rounds behaves much better. It homes in on bluffing 1 time in 8 and challenging 1 time in 4, and you can check both by hand.
+
+- If a quarter of claims are challenged, a bluff earns ¾ × 3 − ¼ × 5 = 1. That is exactly what the quiet coin pays.
+- If you bluff 1 time in 8, then 4 claims out of 5 are true. A challenge then costs 4/5 × 5 − 1/5 × 5 = 3, exactly what letting the claim go costs.
+
+Neither player can gain by changing, so this is the equilibrium.
+
+### Why the average gets there
+
+Regret matching comes with a guarantee. Whatever the opponent does, your regret per round shrinks towards zero, at least as fast as 1 over the square root of the number of rounds.
+
+Having no regret means that no fixed choice would have beaten what you did, given how your opponent played on average. If both players can say that, their two averages are best replies to each other. That is the definition of an equilibrium.
+
+### From one decision to a whole game
+
+A real game has many decisions in a row. **Counterfactual regret minimisation**, or CFR, puts one of these small learners at every decision point, for every hand you might hold there. Each learner’s regret is weighted by the chance that the deck and the other player bring the game to that point. [The key theorem](https://papers.nips.cc/paper/2007/hash/08d98638c6fcd194a4b1e6992063e944-Abstract.html) says that if every small learner’s regret goes to zero, the whole strategy’s regret does too.
+
+We use a [faster variant](https://arxiv.org/abs/1809.04040). Early rounds count for less, and each learner acts as if the next round will look like the last one. With those two changes, 200 rounds are enough for one turn of Coup.
+
+## Why you cannot just run CFR on Coup
+
+CFR needs one small learner for every situation a player can face, and Coup has far too many. A situation here means everything you know when you have to decide: your own cards, plus every claim, challenge and block so far.
+
+|  | Situations | How it copes |
+| --- | --- | --- |
+| The full game, first 9 turns | about 2 trillion | It cannot: far too many to store |
+| The full game, first 20 turns | about 10²³ | It cannot |
+| Our first version | 209 million | Forgets most of the history |
+| Our final version | at most 1,508 at a time | Solves one turn at a time |
+
+The first version shrank the game by forgetting. It kept the cards, the coins and a short note of recent claims, and threw the rest away. That left a 2 GB table, which took 70 minutes to solve on two processor cores. It beat every simple strategy we tried, but an opponent who knew it could still gain 5.3 points.
+
+The trouble is what forgetting does to beliefs. Say your opponent has claimed a Captain three times and you never challenged. Someone who remembers that gives the Captain far more weight than someone who only saw the last claim. A player with a short memory has to use one compromise plan for both cases, and a player with a long memory can exploit the difference.
+
+A bigger table does not fix this, because the number of histories grows about ninefold with every turn. We needed a way to keep everything that matters about the past in a form that does not grow.
+
+## How the final version works
+
+The final bot never looks at the whole game. It solves one turn at a time, and a neural network tells it what the positions at the end of that turn are worth. On every turn it goes through the same five steps.
+
+<Figure caption="What the bot does on every turn."><FiveSteps /></Figure>
+
+To make this concrete, we will follow one real game. The bot goes first and has been dealt a Captain and a Contessa. You hold a Duke and an Assassin. Every number in the game was read out of the bot as it played. They come from single searches, so they can differ by a point or two from the averages in other charts.
+
+### Step 1: write down the position
+
+Everything the bot needs to know about the game so far fits into a small table.
+
+| What it writes down | In our game, before the first move |
+| --- | --- |
+| Coins, cards left and face-up cards | 1 coin against 2, two cards each, nothing face up |
+| **Its own list:** the chance of each of its 15 possible hands, as you see it | As dealt: 8.6% for each mixed hand, 2.9% for each pair |
+| **Your promises:** for each of your 15 possible hands, how often it should win from here | None yet |
+
+The list may look odd, since the bot knows its own hand. But you do not, and what its claims are worth depends on what you can believe. So the list describes the bot from the outside. It is what an opponent would believe who has watched every move and knows exactly how the bot plays each hand.
+
+This table replaces the history of the game. Take two games with different pasts but the same coins, the same face-up cards and the same beliefs. From here on they are the same game, so the past can be thrown away and nothing is lost. That is what makes one turn at a time possible.
+
+### Step 2: lay out the turn
+
+The bot writes out every way this one turn can go: each action, each reply, each challenge and each card that might be drawn.
+
+<Figure caption="The first turn, showing one action in full."><TurnTree /></Figure>
+
+In our game, the first turn has 45 decision points. Each needs a separate row for every hand that could be there, which makes 1,159 rows. The turn can end in 132 ways, and in 122 of them the game goes on.
+
+What the bot is after is a **plan**: a table with those 1,159 rows, where each row says how often to pick each option. It plans for all 15 of its possible hands, not just the one it holds, because what a claim is worth depends on which other hands would make it too.
+
+### Step 3: play the turn against itself, 200 times
+
+The plan starts with every option equally likely. Then the bot applies the learning rule from the toy game to every row at once, 200 times over. One round looks like this.
+
+<Figure caption="One of the 200 rounds."><OneRound /></Figure>
+
+1. **Go down.** Follow the current plan from the start of the turn to every ending, and work out how likely each hand is to get there.
+2. **Score the endings.** If the game is over, the score is a win or a loss. If it goes on, the network supplies the win chance of every hand.
+3. **Come back up.** Carry the scores back towards the start. This gives the win chance of every option in every row.
+4. **Adjust.** In each row, compare every option with the mix that was played. The difference is the option’s regret for this round. Add it to a running total, and shift the plan towards the options with the highest totals.
+
+The bot does this for one player and then for the other. All the while it keeps a running average of the plans, in which later rounds count for more.
+
+#### One row, worked through
+
+Here is round 2 for the row that matters most in our game: the opening move with Captain + Contessa.
+
+| Opening move | Played in round 2 | Win chance | Regret | Running total | Played in round 3 |
+| --- | --- | --- | --- | --- | --- |
+| Income | 8% | 56.9% | +33.3 | 34.9 | 27% |
+| Foreign Aid | 26% | 30.5% | +6.9 | 12.5 | 8% |
+| Tax | 0% | 79.1% | +55.5 | 55.5 | 44% |
+| Steal | 66% | 17.0% | −6.5 | 7.8 | 0% |
+| Exchange | 0% | 49.1% | +25.6 | 25.6 | 20% |
+
+You can check it by hand.
+
+- **The mix.** Weight each win chance by how often the option was played, and add up: the row as a whole won 23.6%.
+- **Regret.** Tax would have won 79.1%, so its regret is 79.1 − 23.6 = 55.5.
+- **Running total.** Take last round’s total, shrink it a little, add the new regret, and never go below zero. For Income that is 2.2 × 0.74 + 33.3 = 34.9. The shrinking fades quickly: by round 200 it is less than a tenth of a percent.
+- **Next round.** Add the latest regret once more, as if the same round were about to repeat, and play the options in proportion. Tax gets 111 out of 251, which is 44%.
+
+#### Asking the network
+
+The scores in step 2 depend on the plan. At every ending, the bot works out what each side would believe about the other if both had followed the average plan so far. It hands the network the coins, the face-up cards and those two lists, and gets back a win chance for every hand on both sides. When the plan changes, the beliefs change and the answers go stale. So the bot asks again every second round. In this search that came to 102 times, for about 122 endings each time.
+
+<Figure caption="Our game, first turn. The network's answers under the average plan so far."><BeliefSwing /></Figure>
+
+The chart shows why this matters. After round 1, only hands with a Duke claim one, so the claim is believed completely. A bluff then looks like a gold mine, because Captain + Contessa would go on to win 79% of games. So in round 2 all the other hands start claiming one too. The claim stops meaning anything, and the bluff drops to 49%. The swings shrink from there. In the end a claim is genuine 61% of the time, and an unchallenged bluff with this hand wins 55%.
+
+An early version that asked only about ten times per search was twice as exploitable. Between questions, it never noticed that a bluff loses its value when everybody makes it.
+
+#### Adding it up
+
+The network’s answers are only half of a win chance. The other half is what you do about the claim. This is how the two combine for our bluff.
+
+<Figure caption="Our game, first turn. One branch of the tree, scored twice."><BluffScored /></Figure>
+
+In round 2 you let every Tax pass, because so far only hands with a Duke have claimed it. The bluff is worth exactly what the network says about that ending: 79.1%, the number in the table above. By round 200 you challenge a quarter of the claims. When you do, the bot loses a card and wins only about 2% of the time. When you do not, it wins 54.9%. Together that makes 41.9%.
+
+The other openings have found their level too. Here is the same row after the last round.
+
+| Opening move | Share of the final plan | Win chance |
+| --- | --- | --- |
+| Tax | 90% | 41.9% |
+| Steal | 8% | 41.6% |
+| Exchange | 2% | 41.7% |
+| Foreign Aid | 0.1% | 40.5% |
+| Income | 0.1% | 39.9% |
+
+Now there is almost nothing left to regret. The three moves it uses are worth the same to within 0.3 points, and the two it avoids are worth less. That is what a solved row looks like.
+
+### Step 4: act
+
+The average of all 200 plans is the plan the bot plays. For Captain + Contessa it is the row you just saw. The bot draws one opening at random with those chances. In our game it draws Tax, and claims a Duke it does not have. The whole search took less than a tenth of a second on one processor core.
+
+The same search worked out your best replies. You hold one of the three Dukes yourself, so from where you sit the claim is a lie nearly half of the time. Challenging it would win 52.4% of games, and letting it pass 52.2%. With so little between them, the plan mixes again: let it pass 94% of the time, challenge 6%. In our game you let it pass.
+
+### Step 5: update the position
+
+Now the bot works out what its own move gave away. It goes through its list, multiplies each hand’s chance by how often the plan claims Tax with that hand, and scales the results so that they add up to 100% again. Four of the 15 hands show how it works.
+
+| Its hand | Chance before | Claims Tax | Chance after |
+| --- | --- | --- | --- |
+| Duke + Captain | 8.6% | 98% | 14.1% |
+| Captain + Contessa | 8.6% | 90% | 12.9% |
+| Assassin + Contessa | 8.6% | 40% | 5.8% |
+| Two Contessas | 2.9% | 2% | 0.1% |
+
+Over the whole list, the chance that the bot has a Duke goes up from 37% to 61%. As a safety net, the bot assumes that 0.2% of its moves were made at random. That way no hand is ever ruled out completely.
+
+<Figure caption="The bot's own list before and after an opening Tax. Averaged over nine search lengths."><ListUpdate /></Figure>
+
+It cannot do the same for you, because it does not know how you play. Any guess could be used against it. So for your side it writes down promises instead. The search it has just finished says how often each of your hands should win after an unchallenged Tax. Your Duke + Assassin is promised 52.2%. Two Dukes, a hand that would usually have challenged, is promised 65.7%, and two Contessas 32.1%.
+
+The position is now complete again: your 2 coins against its 4, a new list and 15 promises. It is your move, and the bot goes back to step 2.
+
+### Your turn: keeping promises
+
+On your turn the bot runs the same search, so that it has a reply ready for whatever you do. One thing is different. It has to decide how much weight to give each of your hands, and it does not know how you play.
+
+It cannot simply make a fresh plan that is good on average. In chess you can solve every position on its own. In Coup you cannot, because the plan for this turn is part of the reason for what happened last turn. When you let the Tax pass, you were relying on what the bot would do next. Suppose the new plan turned out kinder to one of your hands, say two Captains, than the last search had promised. You could learn to steer into this spot with exactly that hand. Every turn would look perfectly solved, and the strategy as a whole would leak.
+
+The cure comes from [a 2013 paper by Burch, Johanson and Bowling](https://arxiv.org/abs/1303.4441). Let your hands decide for themselves.
+
+<Figure caption="The choice each of your hands makes before your turn is searched."><PromiseChoice /></Figure>
+
+Before the turn begins, each of your 15 hands can take its promise and leave, or play on against the new plan. It chooses with the same regret rule as everything else in the search. In our game, Duke + Assassin plays on 45% of the time, and your hands as a whole 39%.
+
+The next chart shows the result. For each hand you might hold, it compares the best you can do against the finished plan with what that hand was promised.
+
+<Figure caption="Our game, your first turn. All 15 hands you might hold."><PromiseLeak /></Figure>
+
+The worst leak is about one point, for Duke + Captain. Across all positions, a new plan gives away about a quarter of a point.
+
+Getting it that low took some care, because the promises come from a network and are slightly wrong themselves. If they are too low, almost every hand plays on, and the bot guards against threats that are not there. If they are too high, every hand leaves, and it forgets to guard at all. Three details matter.
+
+1. **Average the promise.** The bot uses the network’s answer averaged over the whole search, not the last one. That smooths out the wobbles you saw in the earlier chart.
+2. **Shift all promises together.** They move up or down by one common amount until between 20% and 40% of your hands play on. This cancels the part of the error that all hands share. In our game the shift was less than 0.1 points.
+3. **Do not plan only for the worst case.** Half of the weight goes to the hands that choose to play on. The other half goes to the hands you would probably hold if you played like the bot.
+
+The first two of these cut exploitability from 4.1 to 2.7 points with no extra training, which made them our biggest improvement.
+
+### And so the game goes on
+
+The finished plan covers every reply. With Captain + Contessa, the bot will let a Tax pass 96% of the time. It will block a Steal with its real Captain 80% of the time, and answer Foreign Aid with a fake Duke about half the time.
+
+You take Tax with a real Duke, and the bot lets it pass. It updates its list and its promises and starts on its next turn, with 4 coins against your 5. This search is bigger, with 1,493 rows, because it can now afford an assassination. The new plan is to claim the Duke again 92% of the time, even though it holds a real Captain.
+
+To finish the game, we let a second copy of the bot play your side. This is how it went.
+
+<Figure caption="The dots show how likely it is that the bot holds each card, to someone who knows its strategy."><WholeGame /></Figure>
+
+The bot told the same lie three times. With this hand, its plan claimed the Duke 90%, 92% and 78% of the time on those three turns. The third time, your best plan was to challenge one time in four, but you let it pass. Then both sides reached ten coins, which forces a Coup.
+
+Turn 8 decided the game. The bot gave up its Captain and kept the Contessa, which its plan does one time in three. That told you a lot. With a Duke beside the Captain, the plan would have given up the Duke nine times out of ten. So the chance of a Duke fell from 55% to 9%. The chance of a Contessa stayed at about one half, and two turns later your assassination ran into it.
+
+All ten turns went through the same five steps. Only the size of the search changed: up to 1,508 rows in the middle of the game, and just 20 when you were forced to Coup.
+
+### The whole turn, as code
+
+Here is everything above in one place. Indented lines belong to the line above them.
+
+```text
+position:
+  coins, cards left, face-up cards
+  mine      chance of each of my hands,
+            as you see it
+  promise   win chance owed to each of
+            your hands (none on turn 1)
+
+on every turn, mine or yours:
+  tree  = every way this turn can go
+  plan  = every option equally likely
+  total = 0 for every option
+
+  for round t = 1 to 200:
+    if t is 1 or even:
+      beliefs = who would hold what at
+                each ending, by average
+      worth   = network(coins, cards,
+                        beliefs)
+
+    for each player in turn:
+      go down:  chance that the other one
+                reaches each ending
+      score:    win, loss, or worth
+      go up:    value of every option
+      regret  = value of the option
+                - value of the mix
+      total   = max(0, shrink x total
+                       + regret)
+      plan    = options in proportion to
+                max(0, total + regret)
+      average = average + t^2 x plan
+
+    each of your hands: play on, or take
+      its promise, by the same rule
+    all promises: shift a little, so that
+      20-40% of your hands play on
+
+  act:
+    draw from average[my real hand]
+  update:
+    mine    = mine x how often average
+              makes the moves I made,
+              scaled to add up to 100%
+    promise = worth of the ending we
+              reached, averaged over the
+              search
+
+shrink = t^1.5 / (t^1.5 + 1)
+```
+
+Two details are left out of the listing. The running average also weights each row by how often the player’s own moves lead to it. And with one card each, the bot runs 400 rounds and asks the network in every one.
+
+### How the network learned its answers
+
+All of this leans on a network that can say what any position is worth. This is what it looks like.
+
+<Figure caption="One of the bot's value networks, here with two cards each."><ValueNetwork /></Figure>
+
+What goes in is the public part of the position and what each side believes about the other. Every combination of coins and face-up cards has its own 256 numbers, which are learned like everything else in the network. What comes out is a win chance for each of the 30 hands, 15 on each side. A last step shifts them all by one common amount, so that whatever one side expects to win, the other expects to lose.
+
+Nobody can hand us the right answers to train it on, so the bot makes its own. It takes a position and searches one turn of it with the current network, playing both sides itself. It then writes down how often each hand won, averaged over the whole search. These numbers are better than the network’s own guesses, because a turn of real search has gone into them. So we train the network to give the better answers directly, and go round again.
+
+The position after your pass makes a good example. Early in training, the network thought that with Duke + Contessa you would win from there 56% of the time. One turn of search said 60%. So 60% went into the training set as the right answer for that hand, along with an answer for each of the other 29. Over the whole position, the network and the search were 1.6 points apart. For the final networks the gap is 0.3 points, so a turn of search has almost nothing left to teach them.
+
+Practice positions need no promises. The bot plays both sides itself, so it knows both lists exactly.
+
+<Figure caption="The training loop. About 70 times round, nine million positions solved."><TrainingLoop /></Figure>
+
+At the very start, the network thinks every position is 50:50. What gets things moving is that some turns end the game, and those results are exact. The network first learns positions that are one turn from the end. Searches that reach those positions then get good answers, so it learns positions two turns from the end, and so on. Knowledge spreads backwards from the finish.
+
+We helped by teaching it in that order:
+
+1. Endgames with one card each, 15 times round the loop.
+2. Positions with three cards left between the two players, 11 times.
+3. Positions where both players still have two cards, 13 times.
+4. Everything together, about 30 times, with the exploiter choosing many of the starting points.
+
+The networks themselves are small. A set has four of them, one for each combination of cards left, with three hidden layers of 256 units each and about 1.7 million parameters in total. The final bot keeps three such sets, trained along different routes, and averages their answers.
+
+Here is the training loop in the same style as before.
+
+```text
+network = 50:50 for every hand
+
+repeat about 70 times:
+  lessons = none
+
+  until the time is up:
+    position = next turn of a practice
+               game, or a spot where the
+               exploiter won
+    search it as above, but for 100
+      rounds, with both lists known
+      and no promises
+    lessons += win chance of all 30 hands,
+               averaged over the search
+    play on: by the plan, or with one
+             side moving at random
+
+  network   = adjusted until its answers
+              match the latest lessons
+  exploiter = plays the best reply it can
+              find, and notes where it
+              wins the most
+```
+
+### Why this converges
+
+There are two loops here, one inside the other, and each has its own reason to settle.
+
+**The inner loop is CFR on a single turn.** Once the values at the end of the turn are given, this is the toy game again, only larger. Regrets shrink, and the average strategy closes in on the equilibrium of that turn.
+
+You can watch it happen. The next chart follows four hands that have no Duke, and shows how often each has claimed one so far.
+
+<Figure caption="The opening turn. A running average that gives later rounds more weight."><BluffRates /></Figure>
+
+After one round, none of them bluffs. Then they all try it and swing about, as in the toy game. By round 100 each hand has settled on a rate of its own: Captain + Contessa bluffs nine times in ten, and two Contessas almost never. Nobody told the bot which hands should bluff. Each row only ever compared its own options.
+
+**The outer loop is the retraining.** Suppose the network is off by some amount everywhere, and we solve one turn with it. Where the turn ends the game, the answer is exact. Where the game goes on, the answer is at most as wrong as the network was. So each pass gives answers that are no worse than before, and better wherever the game can end. Coup cannot go on for long, because coins pile up, ten coins force a Coup, and lost cards never come back. After enough passes, the errors of the first network have been squeezed out.
+
+The strategy settles as well. We compared the opening move at each stage of training with that of the final bot. Halfway through, they differed 6% to 9% of the time, and in the last stages only 2% to 3%.
+
+The team behind the poker bot [DeepStack](https://arxiv.org/abs/1701.01724) proved how the two kinds of error add up. If the network is never wrong by more than ε, and each search runs for T rounds, then
+
+$$
+\text{exploitability} \;<\; k_1\,\varepsilon \;+\; \frac{k_2}{\sqrt{T}}
+$$
+
+where k₁ and k₂ depend only on the game. Longer searches shrink the second term. The first term is only as good as the network. Our recipe as a whole is a close relative of [ReBeL](https://arxiv.org/abs/2007.13544), which combines self-play and search on beliefs, and which its authors proved reaches an equilibrium in any two-player game where one side’s gain is the other’s loss.
+
+Proofs like these are about the worst error the network ever makes, and nobody can measure that. So we measured the outcome. The chart uses a quick version of our exploiter, which skips lines rarer than 1 in 1,000. Its scores run slightly lower: the final bot gets 1.8 here, not 2.1.
+
+<Figure caption="Errors are against our best search on 78,352 positions kept aside. Every network measured with the final search."><LearningProgress /></Figure>
+
+Each line in the top half falls when its turn comes: endgames first, then three cards, then four. The last two fall so steeply because they had a head start. The searches that first taught them used rough networks left over from a trial run. Once the last piece starts to fall, the exploiter’s gain comes down with it, from 4.4 points to 2.1.
+
+Then something odd happens. Over the last two million positions the network’s errors halve again, yet the exploiter gains as much as before. We will come back to that puzzle.
+
+## How strong it got, and what got it there
+
+The bot beats every simple strategy we tried.
+
+<Figure caption="2,000 games against each, give or take 2 points."><SimpleOpponents /></Figure>
+
+It does this without studying anyone. It plays the same balanced strategy against everybody and collects when they go wrong. Stealing every turn is a big mistake, so it is punished heavily. Never bluffing is a mild one.
+
+Win rates like these say little about quality, though. Against our own first version, the final bot wins only about half its games. The first version has weak spots, but neither bot goes looking for them. The improvement shows when the opponent knows exactly where to press.
+
+<Figure caption="Same exploiter throughout, following lines more likely than 3 in 10,000. Give or take 0.1."><ExploiterSteps /></Figure>
+
+### What did not help
+
+Our most useful lesson was a negative one. We spent a while making the network more accurate on average, and at one point we halved its error. Exploitability did not move. An exploiter does not care about the average. It finds the worst spot and goes back there every game.
+
+So we split the exploiter’s winnings in two: what it gained because the network misjudged a position, and what it gained because a new plan gave away more than the old one had promised. That showed the leak was in the promises, and it is why the two middle steps in the chart exist.
+
+Other ideas that failed:
+
+- **Wider networks.** Doubling the width lowered the average error but made the bot easier to exploit, about 3 points against 2 on our quick test.
+- **More rounds of CFR.** Beyond 200 rounds a turn, nothing changed.
+- **Merging three networks into one.** Averaging the answers of three networks helped, as long as they had taken different training routes. Averaging their weights, or teaching one network to copy all three, lost the benefit.
+- **Skipping unlikely endings.** It made the practice games faster and the lessons learned from them worse.
+
+## What the bot actually does
+
+Left to teach itself, the bot became a cheerful liar early on, honest when it is ahead, and reckless when it is behind. The figures below come from its solved opening turn and from 20,000 games it played against itself.
+
+### The opening move
+
+The bot only ever opens in three ways: Tax, Exchange or Steal. It never starts with Income or Foreign Aid.
+
+<Figure caption="The player who goes first. Averages over nine search lengths, sorted by win chance."><OpeningMoves /></Figure>
+
+For six of the 15 hands, the usual opening is a lie. These are the hands with neither a Duke nor an Ambassador, and an honest alternative exists: just take a coin or two. The bot turns it down because it costs too much. Compared with its best claim, the quiet opening loses between 1 and 6 points of win rate, depending on the hand.
+
+Which lie it tells hardly matters. For those six hands, claiming the Duke, the Ambassador or the Captain are all worth the same to within 0.7 points. That is the toy game again. If one lie were clearly better, everyone would tell it, opponents would start calling it, and it would stop being better.
+
+The result is that the two common openings are about equally honest. A first-turn Tax is genuine 61% of the time, and a first-turn Exchange 60%.
+
+### Answering an opening claim
+
+Going second, the bot challenges an opening Tax 22% of the time and an opening Exchange 9% of the time. Your own cards are the best clue. If you hold two of the three Dukes, the other player’s Duke is probably a lie.
+
+<Figure caption="The player who goes second, answering the first move of the game. Same order of hands as above."><AnsweringClaims /></Figure>
+
+The surprise is how often it challenges and is wrong. Only 38% of its challenges to an opening Tax catch a bluff. That is not poor play. If it never challenged, you could claim the Duke with every hand for free. The occasional wrong challenge is the price of stopping that, just as in the toy game, where only 1 claim in 5 was a lie and a quarter of them were still challenged.
+
+An opening Steal would take both of the second player’s coins, so it meets the most resistance. With a real Captain or Ambassador the bot usually blocks it, and without one it often pretends. Only about 30% of opening Steals go through, which is why the bot hardly ever opens with one.
+
+### Hand by hand
+
+The charts show the numbers. This is how each hand behaves in practice. “After a Tax” means the most common start for the second player: the other side opens with Tax, and it goes unchallenged.
+
+**With a Duke**
+
+- **Duke + Captain.** The best hand in the game. It can earn three coins a turn and take back two of yours. After a Tax it nearly always answers with its own Tax and saves the steal for later.
+- **Duke + Ambassador.** Almost as good. The Ambassador stays hidden as a shield against steals. Using it to Exchange on turn one would cost 12 points.
+- **Two Dukes.** What this hand lacks in variety, it makes up for in information, because it knows your Duke is probably fake.
+- **Duke + Contessa.** It taxes and sits tight. It almost never challenges, and bluffs a block about half the time when you try to steal.
+- **Duke + Assassin.** The weakest of the Dukes. With no real answer to a steal, it wins 17 points less often than Duke + Captain.
+
+**With an Ambassador but no Duke**
+
+- **Assassin + Ambassador.** It usually exchanges, honestly. Going second it is surprisingly suspicious, and challenges three opening Taxes out of four.
+- **Ambassador + Contessa.** The same plan with a few more fake Dukes mixed in. After a Tax it has no natural reply, so it claims the Duke half the time, the Captain 40% of the time, and exchanges with the rest.
+- **Captain + Ambassador.** The most honest hand without a Duke. It nearly always exchanges going first. After a Tax it steals 98% of the time, and it really has the Captain.
+- **Two Ambassadors.** The oddest hand. It opens with a fake Duke far more often than with its real Ambassador, although the two are worth the same. After a Tax it almost always claims a Captain it does not have.
+
+**With neither**
+
+- **Two Captains.** It has no clear opening. Tax, Exchange and Steal each win about 42% of the time, and it mixes all three. After a Tax it simply steals.
+- **Captain + Contessa.** The boldest liar on turn one, with a fake Duke nine times in ten. After a Tax it turns honest and steals 85% of the time.
+- **Assassin + Captain.** It splits its lies between the Duke and the Ambassador. After a Tax it answers with a fake Tax three times in four, even though it has a real Captain.
+- **Two Contessas.** The worst hand to go second with. Going first, it claims the Ambassador almost every time and hopes to draw something better. Quietly taking coins instead would cost 6 points.
+- **Assassin + Contessa.** It lies either way, with a fake Ambassador slightly more often than a fake Duke.
+- **Two Assassins.** It also wants new cards, so it opens with a fake Ambassador nine times in ten. After a Tax it switches to a fake Duke, just as often.
+
+Going first is worth a few points to most hands, but not to pairs of Dukes, Captains or Ambassadors. Those do as well or better going second, because holding a pair tells you that the other side’s claim is probably a lie.
+
+### The rest of the game
+
+In 20,000 games against itself, a typical game lasts seven turns, counting both players. It contains two or three lies. A third of all claims are false, and a fifth get challenged. The first player wins 52% of the time.
+
+**Honest when ahead, a liar when behind.** The bot’s honesty depends on the score.
+
+| Situation | Claims that are lies | Turns spent quietly taking coins |
+| --- | --- | --- |
+| Ahead, two cards to one | 3% | 51% |
+| Level, two cards each | 36% | 2% |
+| Level, one card each | 25% | 37% |
+| Behind, one card to two | 58% | 12% |
+
+The player in front has no reason to gamble. It only needs seven coins, and it can afford to collect them slowly. The player behind is losing anyway, so a failed bluff costs little more than waiting would.
+
+**The first card nearly decides it.** Whoever loses the first card goes on to win only 17% of games. And the most common way to lose a card is not being caught in a lie. Wrong challenges account for 42% of all lost cards, Coups for 36%, caught bluffs for 17% and assassinations for 5%.
+
+**Seven coins is not a trigger.** When both players have two cards and at least seven coins, the bot launches a Coup straight away only 20% of the time. Usually it takes Tax again and waits until ten coins force its hand. Our reading is that the Coup will come either way, and waiting means there is money left afterwards.
+
+**Last stands.** Suppose you are down to one card against two, and the other player can afford a Coup next turn. Unless you stop them now, you have lost. The bot claims the Captain or the Assassin in 99% of these spots, and 71% of those claims are false. It still wins only 1 game in 100 from there. These hopeless throws are a large part of why three games in four end on a challenge and not on a Coup.
+
+**Which cards to keep.** Early on the game is about money, and the Duke earns the most. At the end it is about stopping the other player. The Captain takes away the coins they need for a Coup, and the Assassin can finish the game for three coins.
+
+<Figure caption="20,000 games of the bot against itself."><CardWinRates /></Figure>
+
+The bot plays accordingly. When it has to give up one of two different cards, it lets a Duke go 62% of the time and a Captain only 33%.
+
+### Is this the one right way to play?
+
+Not quite. Many strategies can be equally hard to beat. When a hand mixes two options, it does so because they are worth the same, and one hand can bluff a little more if another bluffs a little less.
+
+The final bot averages three networks that took different training routes, so we compared them. Their opening moves differ only about 4% of the time, and they agree on each hand’s win chance to within half a point on average. The broad pattern is a fact about Coup, not an accident of one training run.
+
+The exact percentages are softer. Facing an opening Exchange with two Captains, one network challenges 22% of the time and another 94%. Challenging and letting it pass are both worth 43.2%, so neither network is wrong.
+
+## What to do next, and how much better hardware would help
+
+Faster hardware alone would not make this bot better, because more of the same training has stopped paying. What it would buy is time: for trying ideas quickly, and for slower methods that might work better.
+
+### More data is not the answer
+
+We took our newest 2.3 million practice positions and trained fresh networks on an eighth, a quarter, a half and all of them.
+
+<Figure caption="Four networks trained from scratch on shares of the same positions. The gain is give or take 0.1."><MoreData /></Figure>
+
+Eight times the data cut the network’s average error by a third. At that rate, halving it again would take roughly 50 to 100 times more. And the exploiter did not care: it gained between 2.6 and 2.7 points against every one of these networks. More networks did not help either. Going from three to six made the bot 0.2 points easier to exploit.
+
+So where does the exploiter still win? Everywhere, a little. It picks up about a third of a point per turn, and a game lasts six or seven turns. No single spot is worth much more than the others. This is the small leak from our example game, where the best reply beat its promise by up to a point, repeated turn after turn.
+
+### What we would try next
+
+1. **Promises that know how sure they are.** Today all promises shift by one common amount. A network that also said how far off it might be, hand by hand, would let each promise shift by its own amount.
+2. **Planning two turns at once.** The bot could then follow each plan for two turns, and make half as many promises. The cost is steep: about 170 times the work per position with two cards each. With one card each it is only about 10 times, so the endgames are the place to try it first.
+3. **A sharper exploiter.** Its gain keeps rising as it looks at rarer lines: 1.8 points, then 2.1, then 2.4. An exploiter with a trained network of its own could show where that stops.
+4. **The last simplifications.** The bot forgets which two cards it put back after an Exchange, although they say something about what you hold. It assumes that anyone who can prove a claim always does. And it calls a game a draw after 200 turns. We expect all three to matter little, but have not measured it.
+5. **Playing to win.** Balanced play is safe, not greedy. Against a player who never bluffs and never challenges, the bot wins only 67% of its games. One that noticed the habit could win far more. It would have to limit how far it strays from the balanced plan, because straying is what makes a player exploitable.
+
+### What better hardware would buy
+
+Coup is a small game. The training took 3.4 hours on two ordinary processor cores with no graphics card, or less than a dollar of rented computer time. DeepStack, for poker, needed [more than 175 years of processor-core time](https://arxiv.org/abs/1701.01724) and half a year on a graphics card.
+
+These are our estimates of how long the same training would take elsewhere.
+
+| Machine | Speed | Same training |
+| --- | --- | --- |
+| Ours: two server cores | 1× | 3.4 hours |
+| A new laptop with 18 cores | 10–20× | 10–20 minutes |
+| A desktop with an RTX 5090 | 20–50× | 4–10 minutes |
+| A rented server with 192 cores, about $10 an hour | about 90× | 2–3 minutes |
+
+The result would be the same bot, sooner. What changes is how many ideas you can test. Our quick exploiter needs about half a minute to score a network, so with training down to minutes you could try dozens of ideas in a day. We got through about a dozen, and most of them failed. The ones that worked were not the ones we had expected, so the number of tries matters.
+
+Planning two turns at once is where hardware matters most. For the whole game it would take about three weeks on our two cores. On the big server it would take about six hours and cost about $60. It is the experiment we would most like to run, and we do not know yet whether it would help.
+
+## Where to learn more
+
+In the order we would read them:
+
+1. **[An Introduction to Counterfactual Regret Minimization](https://modelai.gettysburg.edu/2013/cfr/)**, Todd Neller and Marc Lanctot, 2013. The gentlest way in. It works through rock-paper-scissors, a tiny poker game and two bluffing dice games, with code.
+2. **[Regret Minimization in Games with Incomplete Information](https://papers.nips.cc/paper/2007/hash/08d98638c6fcd194a4b1e6992063e944-Abstract.html)**, Martin Zinkevich and others, 2007. The paper that introduced CFR and proved why it works.
+3. **[DeepStack](https://arxiv.org/abs/1701.01724)**, Matej Moravčík and others, 2017. Solving a little at a time, with a network standing in for the rest. This is the closest relative of how our bot plays.
+4. **[Solving Imperfect Information Games Using Decomposition](https://arxiv.org/abs/1303.4441)**, Neil Burch, Michael Johanson and Michael Bowling, 2013. Where the idea of keeping promises comes from. [Safe and Nested Subgame Solving](https://arxiv.org/abs/1705.02955), by Noam Brown and Tuomas Sandholm, takes it further.
+5. **[ReBeL](https://arxiv.org/abs/2007.13544)**, Noam Brown and others, 2020. Learning the network by self-play. The [code for Liar’s Dice](https://github.com/facebookresearch/rebel) is public, and Liar’s Dice is a close cousin of Coup.
+
+The best first exercise is the toy game from this post, which takes about 20 lines of code. Before you run it, raise the price of being wrong from 5 to 10. Work out by hand how often each side should now bluff and challenge, then see whether the averages agree. You should find that a harsher price means *more* bluffing: about 27% of the time instead of 12.5%, because people become more careful about challenging.
+
+---
+
+<p class="small">The program, the charts, this write-up and the site were made with Claude. Coup was designed by Rikki Tahta and is published by Indie Boards & Cards. This is an unofficial project, and the card art in the playable version is original.</p>

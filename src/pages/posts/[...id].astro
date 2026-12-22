@@ -1,0 +1,36 @@
+---
+import 'katex/dist/katex.min.css';
+import { getCollection, render } from 'astro:content';
+import Base from '../../layouts/Base.astro';
+import { longDate } from '../../site';
+
+export async function getStaticPaths() {
+  return (await getCollection('posts')).map((post) => ({ params: { id: post.id }, props: { post } }));
+}
+const { post } = Astro.props;
+const { Content, headings } = await render(post);
+const minutes = Math.max(1, Math.round((post.body ?? '').replace(/^import .*$/gm, '').split(/\s+/).length / 230));
+const sections = headings.filter((h) => h.depth === 2);
+const { title, description, date, updated, image } = post.data;
+---
+<Base title={title} description={description} image={image} type="article">
+  <main id="main" class="post">
+    <header>
+      <h1>{title}</h1>
+      <p class="lead">{description}</p>
+      <p class="meta">
+        <time datetime={date.toISOString().slice(0, 10)}>{longDate(date)}</time>, about {minutes} minutes to read
+        {updated && <span>. Updated {longDate(updated)}</span>}
+      </p>
+    </header>
+    {sections.length > 3 && (
+      <nav class="toc" aria-label="Sections">
+        <details>
+          <summary>In this post</summary>
+          <ul>{sections.map((h) => <li><a href={`#${h.slug}`}>{h.text}</a></li>)}</ul>
+        </details>
+      </nav>
+    )}
+    <article><Content /></article>
+  </main>
+</Base>
