@@ -113,7 +113,7 @@ strength: `<h1>How strong is the Mask?</h1>
 <div class="rows">${RES.ladder.map(l => bar(l[0], l[2], l[1], RES.ladderMax, l[1].toFixed(1) + ' pts', '', 'var(--red)')).join('')}</div>
 <p class="note">${RES.ladderNote}</p>`,
 how: `<h1>How the Mask thinks</h1>
-<p>Chris Nicholls built the Mask with Claude, Anthropic’s AI model. This is the short version. The full story, with charts, is in <a href="../posts/solving-coup/">Teaching a computer to bluff</a>.</p>
+<p>Claude, Anthropic’s AI model, built the Mask, the program you play here. This is the short version. The full story, with charts, is in <a href="../posts/solving-coup/">Teaching a computer to bluff</a>.</p>
 <p>Coup has hidden cards, so there is rarely one right move, only a right <b>mixture</b>. Bluff too little and you are predictable; bluff too much and you get challenged. The solver looks for a <b>Nash equilibrium</b>: a mixture nobody can profit from, even if they know it exactly.</p>
 <h2>Learning from regret</h2>
 <p>The method is counterfactual regret minimisation (CFR). The solver plays itself, and after every round asks, for each decision and each hand it could have held, how much better every other choice would have done. Next round it favours the choices it regrets skipping. The average of all those rounds approaches equilibrium.</p>

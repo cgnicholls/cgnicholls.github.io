@@ -46,7 +46,7 @@ const SimpleOpponents = () => (
             Reckless players lose the most, honest ones hold up best
           </text>
           <text x='20' y='49' fontSize='12' fill={quiet}>
-            How often our bot wins against each simple strategy.
+            How often the bot wins against each simple strategy.
           </text>
           <text x='20' y='65' fontSize='12' fill={quiet}>
             The dashed line marks an even match.

@@ -29,7 +29,7 @@ import MoreData from '../../charts/coup/MoreData.jsx';
 
 Coup is a card game about lying. You hold two hidden cards, claim to hold whichever ones suit you, and dare the other player to call your bluff.
 
-Working with Claude, Anthropic’s AI model, I built a program that plays the two-player version close to perfectly. (“We” in this post means the two of us.) The best opponent we could construct, one that knows the program’s exact strategy and how it will react to anything, gains only about 2 percentage points of win rate against it. You can [play it here](/coup/).
+Claude, Anthropic’s AI model, solved the two-player version by building a program that plays it close to perfectly. The best opponent Claude could construct, one that knows the program’s exact strategy and how it will react to anything, gains only about 2 percentage points of win rate against it. You can [play it here](/coup/).
 
 Nobody told it how to bluff. It worked out how often to lie, and how often to call a lie, from about nine million practice positions and three and a half hours of computing on two ordinary processor cores.
 
@@ -62,11 +62,11 @@ Solving Coup means finding a strategy that cannot be beaten on average, even by 
 
 An equilibrium strategy is defensive. It does not hunt for your particular mistakes. It offers you nothing to exploit, and it collects when you go wrong.
 
-To measure how close we are, we use **exploitability**. Fix our strategy and publish it. Let an opponent study it and work out the best possible reply, hand by hand. Exploitability is how far above 50% that opponent’s win rate gets, averaged over going first and going second. A perfect strategy scores zero.
+The measure of how close a strategy comes is its **exploitability**. Fix the strategy and publish it. Let an opponent study it and work out the best possible reply, hand by hand. Exploitability is how far above 50% that opponent’s win rate gets, averaged over going first and going second. A perfect strategy scores zero.
 
-Our first version scored 5.3 points. The final one scores 2.1, so an opponent with complete knowledge of it would win about 52 games in 100.
+Claude’s first version scored 5.3 points. The final one scores 2.1, so an opponent with complete knowledge of it would win about 52 games in 100.
 
-There is a catch in that number. Finding the perfect reply is itself an enormous calculation, so our exploiter skips lines of play that come up less than about 3 times in 10,000. When we let it look at lines three times rarer, it found a little more: 2.4 points. Read the score as “at least 2”, not as exactly 2.1.
+There is a catch in that number. Finding the perfect reply is itself an enormous calculation, so Claude’s exploiter skips lines of play that come up less than about 3 times in 10,000. When it was allowed to look at lines three times rarer, it found a little more: 2.4 points. Read the score as “at least 2”, not as exactly 2.1.
 
 ## Learning from regret
 
@@ -101,7 +101,7 @@ Having no regret means that no fixed choice would have beaten what you did, give
 
 A real game has many decisions in a row. **Counterfactual regret minimisation**, or CFR, puts one of these small learners at every decision point, for every hand you might hold there. Each learner’s regret is weighted by the chance that the deck and the other player bring the game to that point. [The key theorem](https://papers.nips.cc/paper/2007/hash/08d98638c6fcd194a4b1e6992063e944-Abstract.html) says that if every small learner’s regret goes to zero, the whole strategy’s regret does too.
 
-We use a [faster variant](https://arxiv.org/abs/1809.04040). Early rounds count for less, and each learner acts as if the next round will look like the last one. With those two changes, 200 rounds are enough for one turn of Coup.
+Claude used a [faster variant](https://arxiv.org/abs/1809.04040). Early rounds count for less, and each learner acts as if the next round will look like the last one. With those two changes, 200 rounds are enough for one turn of Coup.
 
 ## Why you cannot just run CFR on Coup
 
@@ -111,14 +111,14 @@ CFR needs one small learner for every situation a player can face, and Coup has 
 | --- | --- | --- |
 | The full game, first 9 turns | about 2 trillion | It cannot: far too many to store |
 | The full game, first 20 turns | about 10²³ | It cannot |
-| Our first version | 209 million | Forgets most of the history |
-| Our final version | at most 1,508 at a time | Solves one turn at a time |
+| Claude’s first version | 209 million | Forgets most of the history |
+| Claude’s final version | at most 1,508 at a time | Solves one turn at a time |
 
-The first version shrank the game by forgetting. It kept the cards, the coins and a short note of recent claims, and threw the rest away. That left a 2 GB table, which took 70 minutes to solve on two processor cores. It beat every simple strategy we tried, but an opponent who knew it could still gain 5.3 points.
+The first version shrank the game by forgetting. It kept the cards, the coins and a short note of recent claims, and threw the rest away. That left a 2 GB table, which took 70 minutes to solve on two processor cores. It beat every simple strategy Claude tried, but an opponent who knew it could still gain 5.3 points.
 
 The trouble is what forgetting does to beliefs. Say your opponent has claimed a Captain three times and you never challenged. Someone who remembers that gives the Captain far more weight than someone who only saw the last claim. A player with a short memory has to use one compromise plan for both cases, and a player with a long memory can exploit the difference.
 
-A bigger table does not fix this, because the number of histories grows about ninefold with every turn. We needed a way to keep everything that matters about the past in a form that does not grow.
+A bigger table does not fix this, because the number of histories grows about ninefold with every turn. Claude needed a way to keep everything that matters about the past in a form that does not grow.
 
 ## How the final version works
 
@@ -263,7 +263,7 @@ Getting it that low took some care, because the promises come from a network and
 2. **Shift all promises together.** They move up or down by one common amount until between 20% and 40% of your hands play on. This cancels the part of the error that all hands share. In our game the shift was less than 0.1 points.
 3. **Do not plan only for the worst case.** Half of the weight goes to the hands that choose to play on. The other half goes to the hands you would probably hold if you played like the bot.
 
-The first two of these cut exploitability from 4.1 to 2.7 points with no extra training, which made them our biggest improvement.
+The first two of these cut exploitability from 4.1 to 2.7 points with no extra training, which made them the biggest improvement of all.
 
 ### And so the game goes on
 
@@ -271,7 +271,7 @@ The finished plan covers every reply. With Captain + Contessa, the bot will let 
 
 You take Tax with a real Duke, and the bot lets it pass. It updates its list and its promises and starts on its next turn, with 4 coins against your 5. This search is bigger, with 1,493 rows, because it can now afford an assassination. The new plan is to claim the Duke again 92% of the time, even though it holds a real Captain.
 
-To finish the game, we let a second copy of the bot play your side. This is how it went.
+To finish the game, a second copy of the bot played your side. This is how it went.
 
 <Figure caption="The dots show how likely it is that the bot holds each card, to someone who knows its strategy."><WholeGame /></Figure>
 
@@ -346,7 +346,7 @@ All of this leans on a network that can say what any position is worth. This is 
 
 What goes in is the public part of the position and what each side believes about the other. Every combination of coins and face-up cards has its own 256 numbers, which are learned like everything else in the network. What comes out is a win chance for each of the 30 hands, 15 on each side. A last step shifts them all by one common amount, so that whatever one side expects to win, the other expects to lose.
 
-Nobody can hand us the right answers to train it on, so the bot makes its own. It takes a position and searches one turn of it with the current network, playing both sides itself. It then writes down how often each hand won, averaged over the whole search. These numbers are better than the network’s own guesses, because a turn of real search has gone into them. So we train the network to give the better answers directly, and go round again.
+There is no list of right answers to train it on, so the bot makes its own. It takes a position and searches one turn of it with the current network, playing both sides itself. It then writes down how often each hand won, averaged over the whole search. These numbers are better than the network’s own guesses, because a turn of real search has gone into them. So the network is trained to give the better answers directly, and the loop goes round again.
 
 The position after your pass makes a good example. Early in training, the network thought that with Duke + Contessa you would win from there 56% of the time. One turn of search said 60%. So 60% went into the training set as the right answer for that hand, along with an answer for each of the other 29. Over the whole position, the network and the search were 1.6 points apart. For the final networks the gap is 0.3 points, so a turn of search has almost nothing left to teach them.
 
@@ -356,7 +356,7 @@ Practice positions need no promises. The bot plays both sides itself, so it know
 
 At the very start, the network thinks every position is 50:50. What gets things moving is that some turns end the game, and those results are exact. The network first learns positions that are one turn from the end. Searches that reach those positions then get good answers, so it learns positions two turns from the end, and so on. Knowledge spreads backwards from the finish.
 
-We helped by teaching it in that order:
+Claude helped by teaching it in that order:
 
 1. Endgames with one card each, 15 times round the loop.
 2. Positions with three cards left between the two players, 11 times.
@@ -406,7 +406,7 @@ After one round, none of them bluffs. Then they all try it and swing about, as i
 
 **The outer loop is the retraining.** Suppose the network is off by some amount everywhere, and we solve one turn with it. Where the turn ends the game, the answer is exact. Where the game goes on, the answer is at most as wrong as the network was. So each pass gives answers that are no worse than before, and better wherever the game can end. Coup cannot go on for long, because coins pile up, ten coins force a Coup, and lost cards never come back. After enough passes, the errors of the first network have been squeezed out.
 
-The strategy settles as well. We compared the opening move at each stage of training with that of the final bot. Halfway through, they differed 6% to 9% of the time, and in the last stages only 2% to 3%.
+The strategy settles as well. Claude compared the opening move at each stage of training with that of the final bot. Halfway through, they differed 6% to 9% of the time, and in the last stages only 2% to 3%.
 
 The team behind the poker bot [DeepStack](https://arxiv.org/abs/1701.01724) proved how the two kinds of error add up. If the network is never wrong by more than ε, and each search runs for T rounds, then
 
@@ -414,11 +414,11 @@ $$
 \text{exploitability} \;<\; k_1\,\varepsilon \;+\; \frac{k_2}{\sqrt{T}}
 $$
 
-where k₁ and k₂ depend only on the game. Longer searches shrink the second term. The first term is only as good as the network. Our recipe as a whole is a close relative of [ReBeL](https://arxiv.org/abs/2007.13544), which combines self-play and search on beliefs, and which its authors proved reaches an equilibrium in any two-player game where one side’s gain is the other’s loss.
+where k₁ and k₂ depend only on the game. Longer searches shrink the second term. The first term is only as good as the network. The recipe as a whole is a close relative of [ReBeL](https://arxiv.org/abs/2007.13544), which combines self-play and search on beliefs, and which its authors proved reaches an equilibrium in any two-player game where one side’s gain is the other’s loss.
 
-Proofs like these are about the worst error the network ever makes, and nobody can measure that. So we measured the outcome. The chart uses a quick version of our exploiter, which skips lines rarer than 1 in 1,000. Its scores run slightly lower: the final bot gets 1.8 here, not 2.1.
+Proofs like these are about the worst error the network ever makes, and nobody can measure that. So Claude measured the outcome. The chart uses a quick version of the exploiter, which skips lines rarer than 1 in 1,000. Its scores run slightly lower: the final bot gets 1.8 here, not 2.1.
 
-<Figure caption="Errors are against our best search on 78,352 positions kept aside. Every network measured with the final search."><LearningProgress /></Figure>
+<Figure caption="Errors are against the best search on 78,352 positions kept aside. Every network measured with the final search."><LearningProgress /></Figure>
 
 Each line in the top half falls when its turn comes: endgames first, then three cards, then four. The last two fall so steeply because they had a head start. The searches that first taught them used rough networks left over from a trial run. Once the last piece starts to fall, the exploiter’s gain comes down with it, from 4.4 points to 2.1.
 
@@ -426,25 +426,25 @@ Then something odd happens. Over the last two million positions the network’s 
 
 ## How strong it got, and what got it there
 
-The bot beats every simple strategy we tried.
+The bot beats every simple strategy Claude tried.
 
 <Figure caption="2,000 games against each, give or take 2 points."><SimpleOpponents /></Figure>
 
 It does this without studying anyone. It plays the same balanced strategy against everybody and collects when they go wrong. Stealing every turn is a big mistake, so it is punished heavily. Never bluffing is a mild one.
 
-Win rates like these say little about quality, though. Against our own first version, the final bot wins only about half its games. The first version has weak spots, but neither bot goes looking for them. The improvement shows when the opponent knows exactly where to press.
+Win rates like these say little about quality, though. Against Claude’s own first version, the final bot wins only about half its games. The first version has weak spots, but neither bot goes looking for them. The improvement shows when the opponent knows exactly where to press.
 
 <Figure caption="Same exploiter throughout, following lines more likely than 3 in 10,000. Give or take 0.1."><ExploiterSteps /></Figure>
 
 ### What did not help
 
-Our most useful lesson was a negative one. We spent a while making the network more accurate on average, and at one point we halved its error. Exploitability did not move. An exploiter does not care about the average. It finds the worst spot and goes back there every game.
+The most useful lesson was a negative one. Claude spent a while making the network more accurate on average, and at one point halved its error. Exploitability did not move. An exploiter does not care about the average. It finds the worst spot and goes back there every game.
 
-So we split the exploiter’s winnings in two: what it gained because the network misjudged a position, and what it gained because a new plan gave away more than the old one had promised. That showed the leak was in the promises, and it is why the two middle steps in the chart exist.
+So Claude split the exploiter’s winnings in two: what it gained because the network misjudged a position, and what it gained because a new plan gave away more than the old one had promised. That showed the leak was in the promises, and it is why the two middle steps in the chart exist.
 
 Other ideas that failed:
 
-- **Wider networks.** Doubling the width lowered the average error but made the bot easier to exploit, about 3 points against 2 on our quick test.
+- **Wider networks.** Doubling the width lowered the average error but made the bot easier to exploit, about 3 points against 2 on the quick test.
 - **More rounds of CFR.** Beyond 200 rounds a turn, nothing changed.
 - **Merging three networks into one.** Averaging the answers of three networks helped, as long as they had taken different training routes. Averaging their weights, or teaching one network to copy all three, lost the benefit.
 - **Skipping unlikely endings.** It made the practice games faster and the lessons learned from them worse.
@@ -522,7 +522,7 @@ The player in front has no reason to gamble. It only needs seven coins, and it c
 
 **The first card nearly decides it.** Whoever loses the first card goes on to win only 17% of games. And the most common way to lose a card is not being caught in a lie. Wrong challenges account for 42% of all lost cards, Coups for 36%, caught bluffs for 17% and assassinations for 5%.
 
-**Seven coins is not a trigger.** When both players have two cards and at least seven coins, the bot launches a Coup straight away only 20% of the time. Usually it takes Tax again and waits until ten coins force its hand. Our reading is that the Coup will come either way, and waiting means there is money left afterwards.
+**Seven coins is not a trigger.** When both players have two cards and at least seven coins, the bot launches a Coup straight away only 20% of the time. Usually it takes Tax again and waits until ten coins force its hand. Claude’s reading is that the Coup will come either way, and waiting means there is money left afterwards.
 
 **Last stands.** Suppose you are down to one card against two, and the other player can afford a Coup next turn. Unless you stop them now, you have lost. The bot claims the Captain or the Assassin in 99% of these spots, and 71% of those claims are false. It still wins only 1 game in 100 from there. These hopeless throws are a large part of why three games in four end on a challenge and not on a Coup.
 
@@ -536,7 +536,7 @@ The bot plays accordingly. When it has to give up one of two different cards, it
 
 Not quite. Many strategies can be equally hard to beat. When a hand mixes two options, it does so because they are worth the same, and one hand can bluff a little more if another bluffs a little less.
 
-The final bot averages three networks that took different training routes, so we compared them. Their opening moves differ only about 4% of the time, and they agree on each hand’s win chance to within half a point on average. The broad pattern is a fact about Coup, not an accident of one training run.
+The final bot averages three networks that took different training routes, so Claude compared them. Their opening moves differ only about 4% of the time, and they agree on each hand’s win chance to within half a point on average. The broad pattern is a fact about Coup, not an accident of one training run.
 
 The exact percentages are softer. Facing an opening Exchange with two Captains, one network challenges 22% of the time and another 94%. Challenging and letting it pass are both worth 43.2%, so neither network is wrong.
 
@@ -546,7 +546,7 @@ Faster hardware alone would not make this bot better, because more of the same t
 
 ### More data is not the answer
 
-We took our newest 2.3 million practice positions and trained fresh networks on an eighth, a quarter, a half and all of them.
+Claude took the newest 2.3 million practice positions and trained fresh networks on an eighth, a quarter, a half and all of them.
 
 <Figure caption="Four networks trained from scratch on shares of the same positions. The gain is give or take 0.1."><MoreData /></Figure>
 
@@ -554,38 +554,38 @@ Eight times the data cut the network’s average error by a third. At that rate,
 
 So where does the exploiter still win? Everywhere, a little. It picks up about a third of a point per turn, and a game lasts six or seven turns. No single spot is worth much more than the others. This is the small leak from our example game, where the best reply beat its promise by up to a point, repeated turn after turn.
 
-### What we would try next
+### What to try next
 
 1. **Promises that know how sure they are.** Today all promises shift by one common amount. A network that also said how far off it might be, hand by hand, would let each promise shift by its own amount.
 2. **Planning two turns at once.** The bot could then follow each plan for two turns, and make half as many promises. The cost is steep: about 170 times the work per position with two cards each. With one card each it is only about 10 times, so the endgames are the place to try it first.
 3. **A sharper exploiter.** Its gain keeps rising as it looks at rarer lines: 1.8 points, then 2.1, then 2.4. An exploiter with a trained network of its own could show where that stops.
-4. **The last simplifications.** The bot forgets which two cards it put back after an Exchange, although they say something about what you hold. It assumes that anyone who can prove a claim always does. And it calls a game a draw after 200 turns. We expect all three to matter little, but have not measured it.
+4. **The last simplifications.** The bot forgets which two cards it put back after an Exchange, although they say something about what you hold. It assumes that anyone who can prove a claim always does. And it calls a game a draw after 200 turns. All three probably matter little, but that has not been measured.
 5. **Playing to win.** Balanced play is safe, not greedy. Against a player who never bluffs and never challenges, the bot wins only 67% of its games. One that noticed the habit could win far more. It would have to limit how far it strays from the balanced plan, because straying is what makes a player exploitable.
 
 ### What better hardware would buy
 
 Coup is a small game. The training took 3.4 hours on two ordinary processor cores with no graphics card, or less than a dollar of rented computer time. DeepStack, for poker, needed [more than 175 years of processor-core time](https://arxiv.org/abs/1701.01724) and half a year on a graphics card.
 
-These are our estimates of how long the same training would take elsewhere.
+These are Claude’s estimates of how long the same training would take elsewhere.
 
 | Machine | Speed | Same training |
 | --- | --- | --- |
-| Ours: two server cores | 1× | 3.4 hours |
+| The one used here: two server cores | 1× | 3.4 hours |
 | A new laptop with 18 cores | 10–20× | 10–20 minutes |
 | A desktop with an RTX 5090 | 20–50× | 4–10 minutes |
 | A rented server with 192 cores, about $10 an hour | about 90× | 2–3 minutes |
 
-The result would be the same bot, sooner. What changes is how many ideas you can test. Our quick exploiter needs about half a minute to score a network, so with training down to minutes you could try dozens of ideas in a day. We got through about a dozen, and most of them failed. The ones that worked were not the ones we had expected, so the number of tries matters.
+The result would be the same bot, sooner. What changes is how many ideas you can test. The quick exploiter needs about half a minute to score a network, so with training down to minutes you could try dozens of ideas in a day. Claude got through about a dozen, and most of them failed. The ones that worked were not the ones it had expected, so the number of tries matters.
 
-Planning two turns at once is where hardware matters most. For the whole game it would take about three weeks on our two cores. On the big server it would take about six hours and cost about $60. It is the experiment we would most like to run, and we do not know yet whether it would help.
+Planning two turns at once is where hardware matters most. For the whole game it would take about three weeks on the same two cores. On the big server it would take about six hours and cost about $60. It is the most interesting experiment left, and it is not yet known whether it would help.
 
 ## Where to learn more
 
-In the order we would read them:
+In a good order to read them:
 
 1. **[An Introduction to Counterfactual Regret Minimization](https://modelai.gettysburg.edu/2013/cfr/)**, Todd Neller and Marc Lanctot, 2013. The gentlest way in. It works through rock-paper-scissors, a tiny poker game and two bluffing dice games, with code.
 2. **[Regret Minimization in Games with Incomplete Information](https://papers.nips.cc/paper/2007/hash/08d98638c6fcd194a4b1e6992063e944-Abstract.html)**, Martin Zinkevich and others, 2007. The paper that introduced CFR and proved why it works.
-3. **[DeepStack](https://arxiv.org/abs/1701.01724)**, Matej Moravčík and others, 2017. Solving a little at a time, with a network standing in for the rest. This is the closest relative of how our bot plays.
+3. **[DeepStack](https://arxiv.org/abs/1701.01724)**, Matej Moravčík and others, 2017. Solving a little at a time, with a network standing in for the rest. This is the closest relative of how the bot plays.
 4. **[Solving Imperfect Information Games Using Decomposition](https://arxiv.org/abs/1303.4441)**, Neil Burch, Michael Johanson and Michael Bowling, 2013. Where the idea of keeping promises comes from. [Safe and Nested Subgame Solving](https://arxiv.org/abs/1705.02955), by Noam Brown and Tuomas Sandholm, takes it further.
 5. **[ReBeL](https://arxiv.org/abs/2007.13544)**, Noam Brown and others, 2020. Learning the network by self-play. The [code for Liar’s Dice](https://github.com/facebookresearch/rebel) is public, and Liar’s Dice is a close cousin of Coup.
 
