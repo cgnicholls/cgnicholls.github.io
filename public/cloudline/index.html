@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <title>Cloudline</title>
 <!-- Unlisted on purpose: nothing else on the site links here, and search engines are asked to leave it out.
-     The game's own files are in v1/. To release a change, give that folder the next number and change every
-     "v1" in this page to match, so that no browser ever mixes old files with new ones. -->
+     The game's own files are in v2/. To release a change, give that folder the next number and change every
+     "v2" in this page to match, so that no browser ever mixes old files with new ones. -->
 <meta name="description" content="A unicorn gallops along rainbows above the clouds. Leap the logs, slide under the trees and gather flowers. Plays in the browser, with an easier mode for children.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -28,8 +28,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A white unicorn galloping along a rainbow, past floating islands of blossom trees at sunset">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="v1/css/fonts.css">
-<link rel="stylesheet" href="v1/css/game.css">
+<link rel="stylesheet" href="v2/css/fonts.css">
+<link rel="stylesheet" href="v2/css/game.css">
 <style>
 /* Opened from its home-screen icon, the game reaches the very edges. On iPhones 100% can fall short there; 100vh does not. */
 @media (display-mode: standalone), (display-mode: fullscreen) { html, body, #stage { height: 100vh; } }
@@ -41,9 +41,9 @@
   <div class="scrim"></div>
 
   <div class="hud">
-    <button class="icon" data-do="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <button class="icon" data-do="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><filter id="soft" x="-1" y="-.5" width="3" height="2"><feGaussianBlur stdDeviation="2.1"/></filter><path d="M8 5v14M16 5v14" stroke="#000" opacity=".52" filter="url(#soft)" transform="translate(0 .9)"/><path d="M8 5v14M16 5v14"/></svg></button>
     <div class="hearts" hidden><i></i><i></i><i></i></div>
-    <div class="count" aria-live="off"><img src="v1/assets/icon_flower.svg" alt="Flowers" width="64" height="64"><b id="coins">0</b></div>
+    <div class="count" aria-live="off"><img src="v2/assets/hud_flower.svg" alt="Flowers" width="80" height="80"><b id="coins">0</b></div>
     <div class="far"><span id="far">0</span> m</div>
   </div>
   <div class="hint" aria-live="polite"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 40V9M11 21 24 8l13 13"/></svg><span></span></div>
@@ -90,7 +90,7 @@
     <section class="v over">
       <p class="lead" id="why"></p>
       <p class="big"><span id="dist">0</span> m</p>
-      <p class="tally"><img src="v1/assets/icon_flower.svg" alt="" width="64" height="64"><b id="got">0</b> <span id="bestline"></span></p>
+      <p class="tally"><img src="v2/assets/icon_flower.svg" alt="" width="64" height="64"><b id="got">0</b> <span id="bestline"></span></p>
       <ol class="stops" id="stops" aria-label="Where this run went"></ol>
       <div class="row"><button class="go" data-do="again">Run again</button><button class="plain" data-do="quit">Title screen</button></div>
     </section>
@@ -99,28 +99,24 @@
   </main>
 </div>
 <script type="module">
-// Once the game has arrived, keep a copy on this device, so that it opens quickly next time and without a connection.
-// Nothing is copied while someone is playing.
-const V = 'v1', HOME = new URL('./', location).href, stage = document.getElementById('stage');
+// Once the game has arrived, have a copy put aside on this device (by sw.js), so that it opens quickly next time and without a connection.
+// Nothing is asked for while someone is playing.
+const V = 'v2', HOME = new URL('./', location).href, stage = document.getElementById('stage');
 const wait = ms => new Promise(done => setTimeout(done, ms));
 const idle = async () => { while (['load', 'play', 'fail'].includes(stage.dataset.view)) await wait(2000); };
-const used = () => performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(HOME + V + '/'));
+const used = () => [...new Set(performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(HOME + V + '/')))];
 performance.setResourceTimingBufferSize(1000);
 addEventListener('beforeinstallprompt', e => e.preventDefault()); // no pop-up over the game; "Install" stays in the browser's menu
 
 async function keep() {
-  await navigator.serviceWorker.register('sw.js');
-  const name = 'cloudline-' + V, copy = await caches.open(name), had = new Set((await copy.keys()).map(r => r.url));
-  const next = () => { const u = used().find(u => !had.has(u)); if (u) had.add(u); return u; };
-  const some = async () => { for (let u; u = next();) { await idle(); await copy.add(u); } };
-  await Promise.all([some(), some(), some(), some(), some(), some()]); // six at a time
-  const page = await fetch(HOME, { cache: 'no-cache' });
-  if (!page.ok || !(await page.clone().text()).includes(V + '/js/main.js')) return; // a newer version is out: it will be kept when it is opened
-  await copy.put(HOME, page); // last, so that a page is only ever kept with all of its files
-  for (const k of await caches.keys()) if (k.startsWith('cloudline-') && k !== name) await caches.delete(k);
+  const reg = await navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }), next = reg.installing || reg.waiting;
+  if (next) await new Promise(done => { const look = () => next.state === 'activated' && done(); next.addEventListener('statechange', look); look(); });
+  const ask = m => new Promise((done, no) => { const c = new MessageChannel(); setTimeout(no, 60000); c.port1.onmessage = e => e.data === 'ok' ? done() : no(); reg.active.postMessage({ version: V, ...m }, [c.port2]); });
+  for (let files = used(); files.length; files = files.slice(8)) { await idle(); await ask({ files: files.slice(0, 8) }); }
+  await ask({ done: true });
 }
 if ('serviceWorker' in navigator && 'caches' in window) wait(2500).then(idle).then(keep).catch(() => { /* no room or not allowed: the game then needs a connection each time */ });
 </script>
-<script type="module" src="v1/js/main.js"></script>
+<script type="module" src="v2/js/main.js"></script>
 </body>
 </html>

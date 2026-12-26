@@ -16,31 +16,34 @@ svg { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; 
 
 /* darken only where words sit */
 .scrim { position: absolute; inset: 0; pointer-events: none; opacity: 1; transition: opacity .35s; background: linear-gradient(to top, rgb(38 18 70 / .84), rgb(44 22 78 / .52) 26%, rgb(50 26 84 / .12) 52%, transparent 68%); }
-[data-view=play] .scrim { opacity: 0; }
+[data-view=play] .scrim { opacity: 0; visibility: hidden; transition: opacity .35s, visibility 0s .35s; } /* gone altogether: a phone would otherwise lay it over every picture */
 [data-view=pause] .scrim, [data-view=options] .scrim, [data-view=credits] .scrim { background: linear-gradient(to top, rgb(38 18 70 / .92), rgb(42 20 74 / .68) 55%, rgb(46 24 80 / .42)); }
 
-/* while running: the counter, her hearts in kids’ mode, and very little else */
-.hud { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s; }
+/* While running: the counter, her hearts in kids’ mode, and very little else. Their soft shadows are drawn into them: a filter would be
+   worked out again for every picture that moves underneath */
+.hud { position: absolute; inset: 0 0 auto 0; height: calc(var(--t) + 100px); pointer-events: none; opacity: 0; transition: opacity .3s; }
 [data-view=play] .hud, [data-view=pause] .hud { opacity: 1; }
-.hud .icon { pointer-events: auto; position: absolute; top: calc(var(--t) - 8px); left: calc(var(--l) - 10px); width: 48px; height: 48px; display: grid; place-items: center; filter: drop-shadow(0 1px 5px rgb(0 0 0 / .5)); visibility: hidden; }
+.hud .icon { pointer-events: auto; position: absolute; top: calc(var(--t) - 8px); left: calc(var(--l) - 10px); width: 48px; height: 48px; display: grid; place-items: center; visibility: hidden; }
 [data-view=play] .hud .icon { visibility: visible; }
-.hud .icon svg { width: 28px; height: 28px; stroke-width: 3.6; }
+.hud .icon svg { width: 28px; height: 28px; stroke-width: 3.6; overflow: visible; }
 .count { position: absolute; top: var(--t); right: var(--rr); display: flex; align-items: center; gap: .36em; font-size: clamp(25px, 4.9vmin, 42px); line-height: 1; text-shadow: 0 1px 8px rgb(0 0 0 / .42); }
-.count img { width: 1.22em; height: 1.22em; filter: drop-shadow(0 1px 4px rgb(0 0 0 / .4)); }
+.count img { position: relative; width: 1.525em; height: 1.525em; margin: -.1525em; }
 .count b { font-weight: 600; min-width: 1.15em; font-variant-numeric: tabular-nums lining-nums; transform: translateY(.06em); }
-.count.hit img { animation: hit .26s ease-out; }
-@keyframes hit { 30% { transform: scale(1.24) rotate(-8deg); filter: drop-shadow(0 0 12px rgb(255 120 180 / .95)) brightness(1.15); } }
+.count::before { content: ""; position: absolute; left: -1.29em; top: 50%; width: 3.8em; height: 3.8em; margin-top: -1.9em; background: radial-gradient(closest-side, rgb(255 150 200 / .95) 24%, rgb(255 130 188 / .58) 40%, rgb(255 122 182 / .27) 58%, rgb(255 120 180 / .09) 78%, rgb(255 120 180 / 0)); opacity: 0; }
+.count.hit img { animation: hit .26s ease-out; } .count.hit::before { animation: shine .26s ease-out; }
+@keyframes hit { 30% { transform: scale(1.24) rotate(-8deg); } } @keyframes shine { 30% { opacity: 1; } }
 /* three hearts, drawn once and reused on the kids’ button */
-.hearts, .trio { display: flex; gap: .18em; } .hearts { position: absolute; top: var(--t); left: 50%; translate: -50% 0; font-size: clamp(27px, 5.4vmin, 44px); filter: drop-shadow(0 2px 5px rgb(60 10 50 / .45)); }
-.hearts i, .trio i { width: 1em; height: .92em; background: var(--pink); clip-path: path("M0 0"); clip-path: polygon(50% 100%, 9% 58%, 1% 41%, 1% 24%, 9% 8%, 22% 0%, 36% 3%, 50% 19%, 64% 3%, 78% 0%, 91% 8%, 99% 24%, 99% 41%, 91% 58%); transition: background .3s, transform .3s; }
-.hearts i.gone { background: rgb(255 250 255 / .34); transform: scale(.82); } .hearts i.now { animation: beat .5s ease-out; }
+.hearts, .trio { display: flex; gap: .18em; } .hearts { position: absolute; top: var(--t); left: 50%; translate: -50% 0; font-size: clamp(27px, 5.4vmin, 44px); }
+.hearts i { width: 1.4em; height: 1.3em; margin: -.16em -.2em -.22em; transition: transform .3s; background: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%22-20 -16 140 130%22%3E%3Cfilter id=%22s%22 x=%22-.4%22 y=%22-.4%22 width=%221.8%22 height=%221.8%22%3E%3CfeGaussianBlur stdDeviation=%228.5%22/%3E%3C/filter%3E%3Cpath d=%22M50 92C47 89.5 9 62 2.6 40C-1.2 25.5 5.5 5.5 22.5 1C34-1.8 44.5 4 50 15.5C55.5 4 66-1.8 77.5 1C94.5 5.5 101.2 25.5 97.4 40C91 62 53 89.5 50 92Z%22 fill=%22%233c0a32%22 opacity=%220.47%22 filter=%22url%28%23s%29%22 transform=%22translate%280 7%29%22/%3E%3Cpath d=%22M50 92C47 89.5 9 62 2.6 40C-1.2 25.5 5.5 5.5 22.5 1C34-1.8 44.5 4 50 15.5C55.5 4 66-1.8 77.5 1C94.5 5.5 101.2 25.5 97.4 40C91 62 53 89.5 50 92Z%22 fill=%22%23ff4f97%22/%3E%3C/svg%3E") center / 100% 100%; }
+.trio i { width: 1em; height: .92em; clip-path: path("M0 0"); clip-path: polygon(50% 100%, 9% 58%, 1% 41%, 1% 24%, 9% 8%, 22% 0%, 36% 3%, 50% 19%, 64% 3%, 78% 0%, 91% 8%, 99% 24%, 99% 41%, 91% 58%); }
+.hearts i.gone { background-image: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%22-20 -16 140 130%22%3E%3Cfilter id=%22s%22 x=%22-.4%22 y=%22-.4%22 width=%221.8%22 height=%221.8%22%3E%3CfeGaussianBlur stdDeviation=%228.5%22/%3E%3C/filter%3E%3Cpath d=%22M50 92C47 89.5 9 62 2.6 40C-1.2 25.5 5.5 5.5 22.5 1C34-1.8 44.5 4 50 15.5C55.5 4 66-1.8 77.5 1C94.5 5.5 101.2 25.5 97.4 40C91 62 53 89.5 50 92Z%22 fill=%22%233c0a32%22 opacity=%220.16%22 filter=%22url%28%23s%29%22 transform=%22translate%280 7%29%22/%3E%3Cpath d=%22M50 92C47 89.5 9 62 2.6 40C-1.2 25.5 5.5 5.5 22.5 1C34-1.8 44.5 4 50 15.5C55.5 4 66-1.8 77.5 1C94.5 5.5 101.2 25.5 97.4 40C91 62 53 89.5 50 92Z%22 fill=%22%23fffaff%22 fill-opacity=%22.34%22/%3E%3C/svg%3E"); transform: scale(.82); } .hearts i.now { animation: beat .5s ease-out; }
 @keyframes beat { 30% { transform: scale(1.5); } }
 .trio { font-size: .72em; margin-right: .5em; } .trio i { background: currentColor; }
 .far { position: absolute; top: calc(var(--t) + clamp(25px, 4.9vmin, 42px) * 1.36); right: var(--rr); font-size: clamp(14px, 2.1vmin, 18px); font-weight: 600; color: rgb(255 250 255 / .78); text-shadow: 0 1px 6px rgb(0 0 0 / .55); font-variant-numeric: tabular-nums lining-nums; }
 
-.hint { position: absolute; left: 50%; bottom: calc(var(--b) + 7vh); translate: -50% 10px; display: flex; align-items: center; gap: 14px; padding: 12px 22px 12px 16px; border-radius: 40px; background: rgb(52 22 84 / .74); font-size: clamp(18px, 3vmin, 24px); font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .16s, translate .16s; pointer-events: none; }
-.hint.on { opacity: 1; translate: -50% 0; }
-.hint svg { width: 40px; height: 40px; stroke: #ffd23a; stroke-width: 5; animation: nudge .55s ease-in-out infinite alternate; }
+.hint { position: absolute; left: 50%; bottom: calc(var(--b) + 7vh); translate: -50% 10px; display: flex; align-items: center; gap: 14px; padding: 12px 22px 12px 16px; border-radius: 40px; background: rgb(52 22 84 / .74); font-size: clamp(18px, 3vmin, 24px); font-weight: 600; white-space: nowrap; opacity: 0; visibility: hidden; transition: opacity .16s, translate .16s, visibility 0s .16s; pointer-events: none; }
+.hint.on { opacity: 1; visibility: visible; translate: -50% 0; transition: opacity .16s, translate .16s; }
+.hint svg { width: 40px; height: 40px; stroke: #ffd23a; stroke-width: 5; } .hint.on svg { animation: nudge .55s ease-in-out infinite alternate; }
 .hint[data-a=slide] svg { rotate: 180deg; } .hint[data-a=left] svg { rotate: -90deg; } .hint[data-a=right] svg { rotate: 90deg; }
 @keyframes nudge { from { transform: translateY(4px); } to { transform: translateY(-4px); } }
 

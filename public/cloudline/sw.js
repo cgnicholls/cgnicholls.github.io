@@ -1,5 +1,5 @@
-// Lets Cloudline open without a connection. The page puts the copies in place
-// (see the script at the end of index.html); this only hands them out.
+// Lets Cloudline open without a connection. The page says which files to put aside (see the script at the end of
+// index.html); this fetches them, away from the page so that nothing on it stutters, and hands them out from then on.
 const HOME = new URL('./', self.location).href;
 const kept = url => caches.match(url, { ignoreSearch: true, ignoreVary: true });
 
@@ -32,4 +32,21 @@ async function file(request) {
     if (twin) return twin;
     throw e;
   }
+}
+
+// From the page: { version, files } puts those files aside; { version, done } keeps the page itself, last of all, so that a page is
+// only ever kept with all of its files, and then clears older versions away.
+self.addEventListener('message', e => {
+  const reply = e.ports[0], work = e.data.done ? finish(e.data.version) : keep(e.data.version, e.data.files);
+  e.waitUntil(work.then(() => reply.postMessage('ok'), () => reply.postMessage('failed')));
+});
+async function keep(version, files) {
+  const copy = await caches.open('cloudline-' + version);
+  await Promise.all(files.map(async url => { if (!await copy.match(url)) await copy.add(url); }));
+}
+async function finish(version) {
+  const name = 'cloudline-' + version, copy = await caches.open(name), fresh = await fetch(HOME, { cache: 'no-cache' });
+  if (!fresh.ok || !(await fresh.clone().text()).includes(version + '/js/main.js')) return; // a newer version is out: it will be kept when it is opened
+  await copy.put(HOME, fresh);
+  for (const k of await caches.keys()) if (k.startsWith('cloudline-') && k !== name) await caches.delete(k);
 }

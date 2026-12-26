@@ -8,6 +8,8 @@ import { Run, Bot, PACE } from './logic.js';
 import { Sound } from './sound.js';
 import { UI } from './ui.js';
 import { Fx } from './fx.js';
+import { Pace } from './pace.js';
+import { thrifty } from './gpu.js';
 import { LANE, ROOF, PITCH, SUNS, VALLEY, HALLS, CAVE, DUSK, VEIL, clamp, lerp, damp, smooth } from './config.js';
 
 const store = { get(k, d) { try { const v = localStorage.getItem('cloudline.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('cloudline.' + k, JSON.stringify(v)); } catch { /* private mode: nothing is kept */ } } };
@@ -29,7 +31,7 @@ function guess(gl) {
   return /intel|uhd|iris|vega [3-9]\b/i.test(name) && !/arc/i.test(name) ? 'medium' : 'high';
 }
 
-let r, q, tier, world, post, runner, fx, main, cam; const res = { w: 0, h: 0, fw: 0, fh: 0, scale: 1, cssW: 1, cssH: 1 };
+const pace = new Pace(); let r, q, tier, world, post, runner, fx, main, cam; const res = { w: 0, h: 0, fw: 0, fh: 0, scale: 1, cssW: 1, cssH: 1 };
 function targets() { // make the buffers for this window, once, at full size
   const b = stage.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 3), W = Math.max(64, b.width), H = Math.max(64, b.height); res.cssW = W; res.cssH = H; ui.size(W, H);
   const size = px => { const k = Math.min(1, Math.sqrt(px / (W * H * dpr * dpr))); return [Math.max(64, Math.round(W * dpr * k)) & ~1, Math.max(64, Math.round(H * dpr * k)) & ~1]; }, [cw, ch] = size(q.px), [ow, oh] = size(Math.max(q.px, q.out)); if (canvas.width !== ow || canvas.height !== oh) r.setSize(ow, oh, false);
@@ -40,7 +42,7 @@ function rescale() { // a lower resolution only uses a corner of the same buffer
 }
 
 // --- the state of play -------------------------------------------------------------------------------------
-let state = 'load', paused = false, run, bot, origin = 0, time = 0, dead = null, introT = 9, resume = 1, slow = 1, shown = 0, kids = false, runs = store.get('runs', 0); const bestOf = { full: store.get('best', 0), kids: store.get('bestKids', 0) };
+let played = false, state = 'load', paused = false, run, bot, origin = 0, time = 0, dead = null, introT = 9, resume = 1, slow = 1, shown = 0, kids = false, runs = store.get('runs', 0); const bestOf = { full: store.get('best', 0), kids: store.get('bestKids', 0) };
 const rig = { x: 0, y: 0, vy: 0, kick: 0, kv: 0, roll: 0, pitch: 0, s: 0, back: 4.4, up: 2.6, dip: 0, fov: 60, look: 0, hop: 0, hopT: 9, hopD: 0, shake: 0, lx: 0, ly: 0, ls: 0, side: 1, duck: 0 };
 const fly = [], look = { mb: 0, bloom: .10, rays: 0, vig: .55, sat: 1.05, con: .5, expo: .95, fade: 0, gn: .013, hurt: 0, lift: new V3(), gain: new V3(1, 1, 1), gam: new V3(1, 1, 1), sun: new V2(), foe: new V2(), lat: new V2(), time: 0 };
 // exposure and tint for each place: blossom valley, cloud halls, crystal cave, sunset isles, the veil
@@ -51,9 +53,9 @@ function reset(r0) { run = r0; origin = 0; dead = null; slow = 1; fly.length = 0
 function fresh(seed, k = kids) { reset(new Run(seed, k)); }
 // the title: she canters along one endless rainbow over the clouds at sunset, seen from in front with the low sun on her face
 function scene() { const r0 = new Run(1, true), P = { ...PACE.kids, speedAt: () => 12.5, distAt: t => 12.5 * t }; r0.P = P; r0.line = { P, trains: [{ id: 3, lane: 0, x: 0, S1: -900, S2: Infinity, t1: 0, v: 0, n: 4000, s: -900, vf: 1 }], obs: [], coins: [], path: [], seg: [{ type: DUSK, s0: -5e3, s1: 1e6 }], all: [], S: 1e9, extend() { }, prune() { } }; r0.t = 24; r0.kids = false; r0.hearts = 1; return r0; }
-function title() { state = 'title'; paused = false; bot = null; reset(scene()); fade = 0; ui.show('title', { best: bestOf.full, kids: bestOf.kids }); }
-function start(k = kids) { kids = k; if (paused) sound.pause(false); state = 'play'; paused = false; bot = query.has('auto') ? new Bot(run) : null; fresh(query.has('seed') ? +query.get('seed') : (Math.random() * 2 ** 31) | 0); if (query.has('auto')) bot = new Bot(run); introT = 0; resume = .25; fade = 0; settle = nb = span = 0; ui.show('play'); sound.begin(kids); hint.reset(); last = 0; kick(); }
-function pause(on) { if (state !== 'play' || paused === on) return; paused = on; if (on) { ui.show('pause', { quality: tier }); sound.pause(true); } else { ui.show('play'); sound.pause(false); resume = 0; last = 0; } kick(); }
+function title() { state = 'title'; paused = pace.running = false; bot = null; reset(scene()); fade = 0; ui.show('title', { best: bestOf.full, kids: bestOf.kids }); }
+function start(k = kids) { kids = k; if (paused) sound.pause(false); state = 'play'; paused = false; bot = query.has('auto') ? new Bot(run) : null; fresh(query.has('seed') ? +query.get('seed') : (Math.random() * 2 ** 31) | 0); if (query.has('auto')) bot = new Bot(run); introT = 0; resume = .25; fade = 0; ui.show('play'); sound.begin(kids); hint.reset(); pace.rest(.8); pace.begin(); played = true; kick(); }
+function pause(on) { if (state !== 'play' || paused === on) return; paused = on; if (on) { ui.show('pause', { quality: tier }); sound.pause(true); } else { ui.show('play'); sound.pause(false); resume = 0; pace.rest(); } kick(); }
 
 // one-line reminders during the first runs, shown just before each first obstacle
 const hint = {
@@ -73,7 +75,7 @@ function tumble(d) { // where she goes after that
   D.vy -= g * d; D.y += D.vy * d; const floor = on ? 0 : D.land ? -ROOF : -12; if (D.y < floor) { if (!D.hit && D.vy < -3) { D.hit = true; if (!on) { fx.petals(D.x, ROOF + floor, D.p, 2, 40, 1.3); sound.event('thicket'); } } D.y = floor; D.vy = 0; if (!on && runner.mode === 'fall') runner.go('sit', .3); } D.x += D.vx * d; D.vx *= Math.exp(-3 * d); st.x = D.x; st.y = ROOF + D.y; st.z = -(D.p - origin); st.speed = 6; st.lean = st.yaw = st.pitch = st.bend = 0; runner.update(d, st);
 }
 function finish() {
-  state = 'over'; runs++; const m = Math.floor(run.s), key = run.kids ? 'kids' : 'full', was = bestOf[key], rec = m > was && was > 0; if (m > was) bestOf[key] = m; store.set(run.kids ? 'bestKids' : 'best', bestOf[key]); store.set('runs', runs); store.set('size', [tier, +res.scale.toFixed(2)]); ui.coins(run.coins); ui.show('over', { m, coins: run.coins, best: bestOf[key], record: rec, kids: run.kids, why: dead.why, stops: run.line.all.filter(g => g.s0 < run.s).map(g => ({ type: g.type, p: (run.s - g.s0) / (g.s1 - g.s0) })) }); sound.event('over', { record: rec });
+  state = 'over'; pace.running = false; runs++; const m = Math.floor(run.s), key = run.kids ? 'kids' : 'full', was = bestOf[key], rec = m > was && was > 0; if (m > was) bestOf[key] = m; store.set(run.kids ? 'bestKids' : 'best', bestOf[key]); store.set('runs', runs); store.set('fit', [tier, +res.scale.toFixed(2)]); ui.coins(run.coins); ui.show('over', { m, coins: run.coins, best: bestOf[key], record: rec, kids: run.kids, why: dead.why, stops: run.line.all.filter(g => g.s0 < run.s).map(g => ({ type: g.type, p: (run.s - g.s0) / (g.s1 - g.s0) })) }); sound.event('over', { record: rec });
 }
 
 // --- one step of the world ---------------------------------------------------------------------------------
@@ -149,15 +151,15 @@ function draw(dt, camS) {
   world.wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (1 + Math.abs(cam.projectionMatrix.elements[8])) + Math.abs(Math.tan(cam.rotation.y)); world.cx = cam.position.x; world.back = state === 'title'; world.fill(seg, origin, camS, ent, time); runner.joint('l2', jv); world.air(jv); world.shadow(cam.position);
   U.uInvVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); world.begin(main); r.render(world.main, cam);
   tmp.set(...SUNS[world.dusk ? 1 : 0]).multiplyScalar(500).add(cam.position).project(cam); look.sun.set(tmp.x * .5 + .5, tmp.y * .5 + .5); const ahead = tmp.z < 1; tmp.set(0, 0, -1e4).add(cam.position).project(cam); look.foe.set(tmp.x * .5 + .5, tmp.y * .5 + .5);
-  const facing = tmp.z < 1; look.mb = calm || !facing ? 0 : (dead ? Math.min(dead.cam, run.u) * slow : run.u) * .0088 * (state === 'title' ? .8 : 1); look.rays = warm ? .05 : ahead ? damp(look.rays, world.dusk ? .13 : .05, 3, dt) : 0; look.time = time % 61; look.fade = fade * fade * (3 - 2 * fade); post.run(main.texture, look, null);
+  const facing = tmp.z < 1; look.mb = calm || !facing ? 0 : (dead ? Math.min(dead.cam, run.u) * slow : run.u) * .0088 * clamp(pace.hold * 60, .65, 1.85) * (state === 'title' ? .8 : 1); /* a picture that stays up longer is smeared further, as film is */ look.rays = warm ? .05 : ahead ? damp(look.rays, world.dusk ? .13 : .05, 3, dt) : 0; look.time = time % 61; look.fade = fade * fade * (3 - 2 * fade); post.run(main.texture, look, null);
 }
 
 // --- the loop ----------------------------------------------------------------------------------------------
-let last = 0, sm = 1 / 60, raf = 0, frames = 0, lag = 0;
+let raf = 0, frames = 0; pace.onsize = s => { res.scale = s; if (state !== 'load') rescale(); }; pace.bare = () => { q.msaa = 0; targets(); };
 function kick() { if (!raf && !query.has('hold')) raf = requestAnimationFrame(tick); }
 function tick(now) {
-  raf = 0; if (state === 'load' || document.hidden) return; if (half && last && now - last < beat * 1450) { kick(); return; } if (!last) last = now - 1000 / 60; let real = clamp((now - last) / 1000, 0, .1); last = now; sm += (Math.min(real, .05) - sm) * .25; lag += real - sm; const fix = clamp(lag * .1, -.002, .002); lag -= fix; if (Math.abs(lag) > .06) lag = 0; const dt = clamp(sm + fix, .001, .05); if (!paused) adapt(real);
-  frame(paused ? 0 : dt); if (!paused) kick();
+  raf = 0; if (state === 'load' || document.hidden) return; const dt = pace.tick(now); if (dt && !paused && !query.has('fixed')) pace.watch(dt);
+  if (paused) frame(0); else { if (dt) frame(dt); kick(); }
 }
 function frame(dt) {
   if (resume < 1) resume = Math.min(1, resume + dt / 1.1); let k = resume < 1 ? .12 + .88 * smooth(0, 1, resume) : 1;
@@ -166,24 +168,6 @@ function frame(dt) {
   fx.step(d); const s = camera(d, dt); coinsHome(d); tone(dt, s); if (!blind) draw(dt, s); if (state === 'play' && !dead) { ui.distance(run.s); hint.step(); } 
   sound.update(dt, { u: dead ? dead.cam * slow : run.u, type: typeAt(s + 4), state, dead: !!dead, s: run.s, kids: run.kids }); frames++;
 }
-// Keep it smooth. A screen refreshes to a fixed beat, and what the eye catches is a frame that misses it, so missed beats are what
-// gets counted. An odd hiccup is forgiven; a steady trickle is answered with a slightly smaller picture, which costs nothing to change
-const beats = new Float32Array(256); let nb = 0, span = 0, beat = 1 / 60, half = false, saver = false, steady = 0, ceiling = 2, climbed = 99, since = 0, tries = 0, settle = 0;
-function adapt(real) {
-  if (query.has('fixed')) return; if ((settle += real) < 1.2) return; beats[nb++] = real; span += real; climbed += real; since += real; if ((span < 1.5 || nb < 20) && nb < 256) return;
-  // more frames than the beat allows means a faster screen than we thought; uneven timing alone never does
-  const v = beats.subarray(0, nb).sort(), fast = v[Math.floor(nb * .1)], avg = span / nb; if (avg < beat * .95 && fast > 1 / 260 && fast < beat * .8) beat = fast; const even30 = Math.abs(fast - 1 / 30) < .0025 && avg < .0365; if (saver && avg < 1 / 36) saver = false;
-  // iPhones give a page inside another page 30 frames a second at most until its first tap. That says nothing about their strength, so a title screen that slow does not count
-  if (state === 'title' && avg > .031) { nb = 0; span = 0; return; }
-  const want = saver ? 1 / 30 : half ? beat * 2 : beat; let late = 0; for (let i = 0; i < nb; i++) if (v[i] > want * 1.45) late++; const share = late / nb; nb = 0; span = 0;
-  if (share > .045 || avg > want * 1.10) {
-    steady = 0; const slip = climbed < 14; if (slip) { ceiling = res.scale * .97; since = 0; } climbed = 99; tries++;
-    if (beat < .0092 && !half) { if (res.scale > .84) res.scale *= .91; else { half = true; res.scale = 1; ceiling = 2; tries = 0; } rescale(); return; } // a 120 a second screen we cannot fill: draw every other refresh, evenly
-    if (tries === 4 && !saver && even30) { saver = true; res.scale = .9; ceiling = 2; rescale(); return; } // still exactly 30 whatever we give up: the phone is hot or saving power, so give most of the detail back
-    if (res.scale > .60) { res.scale = Math.max(.58, res.scale * (slip ? .93 : share > .5 ? .82 : share > .15 ? .88 : .94)); rescale(); } else if (q.msaa) { q.msaa = 0; targets(); } else if (beat < .0125 && !half) { half = true; res.scale = .8; ceiling = 2; rescale(); }
-  } else if (share < .02) { tries = 0; if (since > 240) { ceiling = 2; since = 0; } if (res.scale < 1 && ++steady >= 9) { steady = 0; const n = Math.min(1, res.scale * 1.05); if (n < ceiling * .985) { res.scale = n; climbed = 0; rescale(); } } } else steady = 0;
-}
-
 // --- input -------------------------------------------------------------------------------------------------
 const act = a => { if (state === 'play' && !paused && !dead && introT > .15) run.input(a); };
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'slide', KeyS: 'slide' };
@@ -207,26 +191,45 @@ function go() { if ((state === 'title' && ui.view === 'title') || (state === 'ov
   for (const n of ['touchstart', 'touchmove']) stage.addEventListener(n, e => { if ((state === 'play' || n === 'touchmove') && !e.target.closest('button,a,.sheet') && e.cancelable) e.preventDefault(); }, { passive: false }); for (const n of ['contextmenu', 'dragstart', 'selectstart', 'gesturestart']) stage.addEventListener(n, e => e.preventDefault());
 }
 function toggleSound() { sound.on = !sound.on; store.set('sound', sound.on); ui.toggles({ sound: sound.on, music: sound.music }); }
-ui.on = { play: () => { sound.unlock(); start(false); }, kids: () => { sound.unlock(); start(true); }, again: go, resume: () => { sound.unlock(); pause(false); }, pause: () => pause(true), restart: () => { sound.unlock(); start(); }, quit: () => { sound.pause(false); title(); last = 0; kick(); }, sound: () => { sound.unlock(); toggleSound(); }, music: () => { sound.unlock(); sound.setMusic(!sound.music); store.set('music', sound.music); ui.toggles({ sound: sound.on, music: sound.music }); },
+ui.on = { rate: () => played ? pace.say(state === 'play' ? 'in this run' : 'in the last run') : '', play: () => { sound.unlock(); start(false); }, kids: () => { sound.unlock(); start(true); }, again: go, resume: () => { sound.unlock(); pause(false); }, pause: () => pause(true), restart: () => { sound.unlock(); start(); }, quit: () => { sound.pause(false); title(); pace.rest(); kick(); }, sound: () => { sound.unlock(); toggleSound(); }, music: () => { sound.unlock(); sound.setMusic(!sound.music); store.set('music', sound.music); ui.toggles({ sound: sound.on, music: sound.music }); },
   quality: n => { store.set('quality', n); if (n === tier) return; ui.reload(); } , full: () => { try { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else d.documentElement.requestFullscreen().catch(() => { }); } catch { /* refused */ } } };
-document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state === 'play' && !dead) pause(true); sound.pause(true); } else { last = 0; if (!paused) sound.pause(false); kick(); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state === 'play' && !dead) pause(true); sound.pause(true); } else { pace.rest(); if (!paused) sound.pause(false); kick(); } });
 addEventListener('blur', () => { if (state === 'play' && !dead && !query.has('auto')) pause(true); });
 let sizing = 0; const onSize = () => { cancelAnimationFrame(sizing); sizing = requestAnimationFrame(() => { if (!r || state === 'load') return; targets(); if (paused) { kick(); } }); }; addEventListener('resize', onSize); addEventListener('orientationchange', onSize); if (window.ResizeObserver) new ResizeObserver(onSize).observe(stage);
+
+// A browser gets code ready as it is first used, and that can hold a picture up. So run through a little of every place first, out of sight and with nothing drawn
+function rehearse() {
+  const until = performance.now() + 300, { render } = r, finishing = post.run, was = [state, bot]; r.render = post.run = () => { }; state = 'play';
+  try { for (let round = 0; performance.now() < until && round < 3; round++) for (const k of [false, true]) { fresh(5, k); bot = new Bot(run); introT = 0; for (const s of [3, 90, 250, 400, 470, 590, 660, 850, 900]) { while (run.s < s && !run.dead) { bot.think(); run.step(1 / 60); run.ev.length = 0; } origin = Math.floor(run.s / 480) * 480; for (let i = 0; i < 26 && !dead && performance.now() < until; i++) frame(1 / 60); } } }
+  finally { r.render = render; post.run = finishing; [state, bot] = was; dead = null; fresh(7, false); }
+}
+
+// Time a few pictures of the two busiest views, at full size and smaller, so that even the first run starts at a size this device can keep up with
+function measure() {
+  const gl = r.getContext(), px = new Uint8Array(4), now = () => performance.now(), z = store.get('fit', null), before = z && z[0] === tier ? +z[1] || 0 : 0, size = k => { res.scale = k; rescale(); };
+  const time = n => { const t = now(); for (let i = 0; i < n; i++) { pose(.016); draw(.016, camera(.016, .016)); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (now() - t) / n; }; // reading one dot back waits until the picture is really done
+  const stand = (type, back) => { const g = run.line.seg.find(g => g.type === type); if (!g) return; const s = g.s1 - back; run.s = s; run.x = 0; origin = Math.floor(s / 480) * 480; rig.s = s - 4; run.line.extend(s + 480); }; let A = 0, B = 0;
+  size(1); stand(CAVE, 56); time(1); /* the driver may still be busy with what loading gave it to do: let that finish first */ if (Math.min(time(1), time(1)) > 150) { pace.know(1e3, 1, before); size(pace.scale); return; }
+  for (let i = 0, t = now(); i < 14 && now() - t < 90; i++) time(1); // a graphics chip that has been idle takes a moment to get going
+  for (const [type, back] of [[CAVE, 56], [HALLS, 54]]) { stand(type, back); let a = 1e9, b = 1e9; for (let i = 0; i < 2; i++) { size(1); a = Math.min(a, time(3)); size(.7); b = Math.min(b, time(3)); if (a > 60) break; } if (a > A) { A = a; B = b; } }
+  const b = clamp((A - B) / .51, A * .35, A); /* at least a third of the work goes with the size, whatever a stray hiccup says */ pace.know(Math.max(0, A - b), b, before); size(pace.scale);
+}
 
 // --- start-up ----------------------------------------------------------------------------------------------
 async function boot() {
   try { r = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: query.has('keep') }); } catch { ui.fail('This game draws in 3D, and this browser has 3D graphics (WebGL 2) turned off or missing. Try it in an up-to-date Chrome, Safari, Edge or Firefox.'); return; }
   const gl = r.getContext(); if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) { ui.fail('This game needs a graphics feature (floating-point drawing) that this device does not have. A newer phone or computer will run it.'); return; }
   r.setPixelRatio(1); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.autoClear = false; r.setClearColor(0, 0); r.debug.checkShaderErrors = query.has('debug'); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (state === 'play' && !dead) pause(true); state = 'load'; ui.fail('The graphics were reset by your device. Reload the page to carry on.', true); });
-  const saved = store.get('quality', 'auto'); tier = query.get('q') || (saved !== 'auto' && TIERS[saved] ? saved : guess(gl)); q = { ...TIERS[tier], fxaa: 1 }; { const z = store.get('size', null); if (z && z[0] === tier && !query.has('fixed')) res.scale = clamp(z[1] * 1.05, .66, 1); } /* begin near the size that held steady last time */
+  const saved = store.get('quality', 'auto'); tier = query.get('q') || (saved !== 'auto' && TIERS[saved] ? saved : guess(gl)); q = { ...TIERS[tier], fxaa: 1, flat: thrifty(gl) }; 
   ui.tier(saved === 'auto' ? 'auto' : tier); sound.on = store.get('sound', true); sound.setMusic(store.get('music', true)); ui.toggles({ sound: sound.on, music: sound.music });
   try { const heard = sound.load(); await load(q, p => ui.progress(p * .92)); await Promise.race([heard, new Promise(f => setTimeout(f, 6000))]); /* a slow sound joins in later */ } catch (e) { console.error(e); ui.fail('Part of the game did not arrive. Check your connection, then reload the page.', true); return; }
   world = new World(r, q, A); post = new Post(r, q); runner = new Unicorn(world, A.uniMan, A.uniBuf, { A: A.tex.uniA, D: A.tex.uniD, H: A.tex.hair }); fx = new Fx(world); cam = new THREE.PerspectiveCamera(60, 1, .12, 5000); cam.matrixAutoUpdate = true; main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: q.msaa, resolveDepthBuffer: false }); targets(); ui.progress(.95); await new Promise(f => setTimeout(f, 30));
   // draw every place once behind the loading screen, so nothing compiles or uploads mid-run
   state = 'title'; fresh(7); try { pose(.016); camera(.016, .016); for (const k of [1, 0]) { runner.lod(k); world.prime(main, cam); } } catch (e) { console.error(e); } const real = run; for (const t of [VEIL, DUSK, CAVE, HALLS, VALLEY]) { const g = run.line.seg.find(g => g.type === t) || run.line.seg[0]; run.s = g.s0 + (t === VEIL ? 2 : 30); run.x = 0; origin = Math.floor(run.s / 480) * 480; rig.s = run.s - 4; run.line.extend(run.s + 480); try { pose(.016); const s = camera(.016, .016); draw(.016, s); } catch (e) { console.error(e); } await new Promise(f => setTimeout(f, 0)); ui.progress(.95 + .01 * (5 - t)); } run = real; warm = false;
+  if (!query.has('fixed')) try { rehearse(); await new Promise(f => setTimeout(f, 0)); measure(); } catch (e) { console.error(e); }
   ui.progress(1); if (query.has('play') || query.has('auto')) { start(query.has('kids')); } else title(); ui.ready(); kick(); window.ready = 1;
 }
 // for tests: step the game by hand
-window.game = { GRADE, look, sound, rescale, get mainRT() { return main; }, get renderer() { return r; }, get world() { return world; }, get run() { return run; }, get rig() { return rig; }, get state() { return state; }, get q() { return q; }, get res() { return res; }, step(n, dt = 1 / 60) { cancelAnimationFrame(raf); raf = 1; for (let i = 0; i < n; i++) { blind = i < n - 1; frame(dt); } blind = false; }, until(f, max = 2000, dt = 1 / 60) { let n = 0; blind = true; while (!f() && n++ < max) frame(dt); blind = false; return n; }, seek(s) { while (run.s < s && !run.dead) { if (bot) bot.think(); run.step(1 / 60); run.ev.length = 0; } origin = Math.floor(run.s / 480) * 480; rig.x = run.x; introT = 9; }, act, start, title, pause, crash: (w, o) => run.die(w, o), get runner() { return runner; }, get dead() { return dead; }, get frames() { return frames; },
+window.game = { GRADE, look, sound, rescale, pace, get mainRT() { return main; }, get renderer() { return r; }, get world() { return world; }, get run() { return run; }, get rig() { return rig; }, get state() { return state; }, get q() { return q; }, get res() { return res; }, step(n, dt = 1 / 60) { cancelAnimationFrame(raf); raf = 1; for (let i = 0; i < n; i++) { blind = i < n - 1; frame(dt); } blind = false; }, until(f, max = 2000, dt = 1 / 60) { let n = 0; blind = true; while (!f() && n++ < max) frame(dt); blind = false; return n; }, seek(s) { while (run.s < s && !run.dead) { if (bot) bot.think(); run.step(1 / 60); run.ev.length = 0; } origin = Math.floor(run.s / 480) * 480; rig.x = run.x; introT = 9; }, act, start, title, pause, crash: (w, o) => run.die(w, o), get runner() { return runner; }, get dead() { return dead; }, get frames() { return frames; },
   place(s) { run.s = s; run.t = run.P.timeAt(s); run.u = run.P.speedAt(s); if (run.line.S < s + 420) run.line.extend(s + 480); origin = Math.floor(s / 480) * 480; st.z = -(s - origin); runner.update(0, st); const c = camera(0, 0); draw(0, c); return c; } }; // stand her at s with time stopped, for the test that looks for jumps in the distance
 boot();

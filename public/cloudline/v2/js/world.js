@@ -6,6 +6,7 @@ import * as THREE from '../lib/three.module.min.js';
 import * as G from './glsl.js';
 import { fullTri } from './post.js';
 import { Flowers } from './flowers.js';
+import { forget } from './gpu.js';
 import { LANE, ROOF, PITCH, GAP, VALLEY, HALLS, CAVE, DUSK, VEIL, SUNS, LIGHT, hash, clamp, lerp, smooth } from './config.js';
 const V3 = THREE.Vector3, V4 = THREE.Vector4, h2 = (a, b) => hash((a * 7349 + b * 9151) | 0), SEA = -10, BED = 96, EDGES = [5, 10, 17, 26, 38, 55, 80, 115, 165, 240, 350]; // metres of scenery planted at a time; where the soft edges are split into twelve slices
 // clouds by place: colour of the morning sun on them, of the whole sky, of the evening sun; then how brightly a rainbow shines there
@@ -18,7 +19,10 @@ export class World {
     this.r = r; this.q = q; this.A = A; const T = A.tex, u = v => ({ value: v }), c5 = a => u(a.map(x => new V3(...x))), K = A.man.cards;
     this.main = new THREE.Scene(); this.shad = new THREE.Scene(); for (const s of [this.main, this.shad]) s.matrixWorldAutoUpdate = false;
     this.kind = Object.fromEntries(K.kinds.map((k, i) => [k[0], i])); const kinds = K.kinds.map(([, l, x, y, w, h]) => new V4(x, l + y * .5, w, h)); while (kinds.length < 48) kinds.push(new V4()); const cut = new Float32Array(28 * K.out.length * 4); K.out.forEach((sets, k) => sets.forEach(([l, r, y], c) => { const at = i => (k * 28 + c * 14 + i) * 4; l.forEach((v, i) => { cut[at(i)] = v; cut[at(i) + 1] = r[i]; }); cut[at(13)] = y[0]; cut[at(13) + 1] = y[1]; })); const out = new THREE.DataTexture(cut, 28, K.out.length, THREE.RGBAFormat, THREE.FloatType); out.needsUpdate = true; // the outlines of the layers
+    const bow = new Uint16Array(256 * 4); for (let i = 0; i < 256; i++) { const x = i / 255 * 6, s = (a, b) => smooth(a, b, x); let c = [1, .10, .16]; for (const [a, b, k] of [[.25, 1.25, [1, .40, .05]], [1.15, 2.2, [1, .86, .10]], [2.1, 3.2, [.16, .88, .26]], [3.1, 4.2, [.06, .62, 1]], [4.1, 5.1, [.22, .24, .98]], [5.0, 5.85, [.66, .20, .96]]]) c = c.map((v, j) => lerp(v, k[j], s(a, b))); [...c, 1].forEach((v, j) => { bow[i * 4 + j] = THREE.DataUtils.toHalfFloat(v); }); }
+    const colours = new THREE.DataTexture(bow, 256, 1, THREE.RGBAFormat, THREE.HalfFloatType); colours.minFilter = colours.magFilter = THREE.LinearFilter; colours.needsUpdate = true;
     this.U = {
+      tBow: u(colours),
       uCam: u(new V3()), uTime: u(0), uOrg: u(0), uSunD: u(SUNS.map(s => new V3(...s))), uSunC: c5(LIGHT.SUN), uSS: u(new Float32Array(7)), uST: u(new Int32Array(6)), uAU: c5(LIGHT.AU), uAS: c5(LIGHT.AS), uAF: c5(LIGHT.AF), uAB: c5(LIGHT.AB), uAD: c5(LIGHT.AD), uFogC: c5(LIGHT.FOG), uFogS: c5(LIGHT.GLOW), uFogD: u(new Float32Array(LIGHT.FD)),
       uCA: c5(CLOUD.A), uCG: c5(CLOUD.G), uCB: c5(CLOUD.B), uRibK: c5(CLOUD.R), uKind: u(kinds), tOut: u(out), uNC: u(K.clouds), tAlb: u(T.alb), tNrm: u(T.nrm), tCards: u(T.cards), tLeaves: u(T.leaves), tCook: u(T.cook), tSky: u(T.sky), tSkyB: u(T.skyB), tSea: u(T.sea), uSkyK: u(0), uMt: u(1e6), uMi: u(99), uPast: u(new THREE.Vector2(1e6, 1)), uBack: u(0), uAir: u(new V4(0, 0, 0, 1)), tShadow: u(null), uShM: u(new THREE.Matrix4()), uShP: u(new V4(1 / 2048, 0, 1.6, 46)), uShT: u(0), uInvVP: u(new THREE.Matrix4()), uFoc: u(600),
       uBlob: u(Array.from({ length: 5 }, () => new V4(0, -9, 0, .1))), uRip: u(Array.from({ length: 4 }, () => new V4(0, 0, 0, 0))), uInvRes: u(new THREE.Vector2()), uHer: u(new V4(0, 0, 1, 0)),
@@ -27,7 +31,7 @@ export class World {
     { const n = q.shadow || 1, t = this.sm = new THREE.WebGLRenderTarget(n, n, { format: THREE.RedFormat, depthBuffer: true, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }); t.depthTexture = new THREE.DepthTexture(n, n, THREE.UnsignedIntType); t.depthTexture.compareFunction = THREE.LessEqualCompare; t.depthTexture.minFilter = t.depthTexture.magFilter = THREE.LinearFilter; this.U.tShadow.value = t.depthTexture; r.setRenderTarget(t); r.clear(); this.U.uShP.value.x = 1 / n; }
     this.sc = new THREE.Camera(); this.sc.matrixAutoUpdate = this.sc.matrixWorldAutoUpdate = false; this._turn = -1;
   }
-  mat(vs, fs, o = {}, extra = {}, defs = {}) { if (this.q.hq) defs = { HQ: 1, ...defs }; if (this.q.lite) defs = { LITE: 1, ...defs }; return new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...this.U, ...extra }, defines: defs, side: THREE.FrontSide, ...o }); }
+  mat(vs, fs, o = {}, extra = {}, defs = {}) { defs = { FLAT: this.q.flat ?? 'flat', ...defs }; if (this.q.hq) defs = { HQ: 1, ...defs }; if (this.q.lite) defs = { LITE: 1, ...defs }; return new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...this.U, ...extra }, defines: defs, side: THREE.FrontSide, ...o }); }
   // one instanced mesh, shared by the picture and the sun's shadow pass. All of them live in one buffer, so a frame needs a single upload
   batch(geo, cap, mats, order = 0) {
     const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); const D = this.inst.array, at = this.used * 8; this.used += cap; if (this.used * 8 > D.length) throw new Error('instance buffer too small');
@@ -160,7 +164,7 @@ export class World {
     const w = Math.ceil(x1 - x0) + 1, h = Math.ceil(y1 - y0) + 1, n = this.q.shadow, tx = w / n, ty = h / n; x0 = Math.floor(x0 / tx) * tx; y0 = Math.floor(y0 / ty) * ty; const D = 220, zc0 = p.set(0, 5, cam.z - 25).dot(d);
     const e = c.matrixWorldInverse.elements; e[0] = r.x; e[4] = r.y; e[8] = r.z; e[12] = 0; e[1] = up.x; e[5] = up.y; e[9] = up.z; e[13] = 0; e[2] = d.x; e[6] = d.y; e[10] = d.z; e[14] = 0; e[3] = e[7] = e[11] = 0; e[15] = 1;
     c.projectionMatrix.makeOrthographic(x0, x0 + w, y0 + h, y0, -(zc0 + D), -(zc0 - 120)); c.projectionMatrixInverse.copy(c.projectionMatrix).invert(); c.matrixWorld.copy(c.matrixWorldInverse).invert();
-    U.uShM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5 - .0005, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); this.begin(this.sm); this.r.render(this.shad, c);
+    U.uShM.value.set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5 - .0005, 0, 0, 0, 1).multiply(c.projectionMatrix).multiply(c.matrixWorldInverse); this.begin(this.sm); this.r.render(this.shad, c); { const gl = this.r.getContext(); forget(gl, gl.COLOR_ATTACHMENT0); }
   }
   begin(rt) { const R = this.r, b = R.state.buffers; R.setRenderTarget(rt); b.depth.setMask(true); b.color.setMask(true); R.clear(); }
 }

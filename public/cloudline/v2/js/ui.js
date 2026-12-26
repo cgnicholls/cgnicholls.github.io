@@ -7,7 +7,7 @@ export class UI {
     this.stage = $('#stage'); this.on = {}; this.view = 'load'; this.back = 'title'; this.since = 0; this.coarse = coarse; this.n = -1; this.d = -1; this.spot = [0, 0, 12];
     for (const p of document.querySelectorAll('.how')) p.textContent = coarse ? 'Swipe left or right to change rainbows, up to leap, down to slide.' : 'Arrow keys or WASD: left and right to change rainbows, up to leap, down to slide. Escape pauses.';
     const set = (id, name, opts) => `<div><span>${name}</span>${opts.map(([v, t]) => `<button data-do="${id}" data-v="${v}">${t}</button>`).join('')}</div>`;
-    for (const s of document.querySelectorAll('.set')) s.innerHTML = set('sound', 'Sound', [['1', 'On'], ['0', 'Off']]) + set('music', 'Music', [['1', 'On'], ['0', 'Off']]) + set('quality', 'Picture', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']]) + '<p>Changing the picture setting reloads the game.</p>';
+    for (const s of document.querySelectorAll('.set')) s.innerHTML = set('sound', 'Sound', [['1', 'On'], ['0', 'Off']]) + set('music', 'Music', [['1', 'On'], ['0', 'Off']]) + set('quality', 'Picture', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']]) + '<p>Changing the picture setting reloads the game.</p><p class="rate"></p>';
     if (document.fullscreenEnabled) $('#full').hidden = false;
     this.stage.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) { this.act(b.dataset.do, b.dataset.v); b.blur(); } });
   }
@@ -17,12 +17,12 @@ export class UI {
   }
   reload() { try { location.reload(); } catch { /* the frame said no */ } }
   size(w, h) { this.w = w; this.h = h; this.spot = null; }
-  coinSpot() { if (!this.spot) { const b = $('.count img').getBoundingClientRect(), s = this.stage.getBoundingClientRect(); this.spot = [b.left - s.left + b.width / 2, b.top - s.top + b.height / 2, b.width * .47]; } return this.spot; }
+  coinSpot() { if (!this.spot) { const b = $('.count img').getBoundingClientRect(), s = this.stage.getBoundingClientRect(); this.spot = [b.left - s.left + b.width / 2, b.top - s.top + b.height / 2, b.width * .376]; } return this.spot; }
   progress(p) { p = Math.max(0, Math.min(1, p)); $('.rail').style.setProperty('--p', `${(p * 100).toFixed(1)}%`); if (p > .94) $('#loadsay').textContent = 'Brushing her mane'; }
   ready() { this.stage.classList.add('live'); }
   show(view, o = {}) {
     this.view = view; this.since = performance.now(); this.stage.dataset.view = view; this.spot = null;
-    if (view === 'title') $('#best').textContent = [o.best && `Best run ${nf.format(o.best)} m`, o.kids && `Kids’ best ${nf.format(o.kids)} m`].filter(Boolean).join(' · '); else if (view === 'over') this.over(o);
+    if (view === 'title') $('#best').textContent = [o.best && `Best run ${nf.format(o.best)} m`, o.kids && `Kids’ best ${nf.format(o.kids)} m`].filter(Boolean).join(' · '); else if (view === 'over') this.over(o); else if (view === 'options' || view === 'pause') { const t = this.on.rate ? this.on.rate() : ''; for (const p of document.querySelectorAll('.rate')) { p.textContent = t; p.hidden = !t; } }
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   }
   fail(msg, again) { this.show('fail'); $('#oops').textContent = msg; $('.fail .row').hidden = !again; $('.fail .row').style.display = again ? '' : 'none'; }

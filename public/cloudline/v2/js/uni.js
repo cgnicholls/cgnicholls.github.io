@@ -4,6 +4,7 @@
 import * as THREE from '../lib/three.module.min.js';
 import * as G from './glsl.js';
 import { clamp, damp, lerp, smooth, rng } from './config.js';
+import { forget } from './gpu.js';
 const TAU = Math.PI * 2;
 // --- little vector and quaternion helpers on plain arrays ---------------------------------------------------
 // results come from two rings of ready-made arrays, so the animation leaves no rubbish behind; anything kept for good is copied
@@ -160,7 +161,7 @@ export class Unicorn {
     const U = this.U = { uB: u(this.B), uH: u(this.H), uAt: u(new THREE.Vector3()), uFlash: u(0), uGlow: u(0), uGust: u(.5), uBow: u(new THREE.Vector4(0, 3.75, 1, 0)), tA: u(T.A), tD: u(T.D), tH: u(T.H), uRoofY: u(3.75) }; this.objs = [];
     const put = (sc, m, geo, order) => { const o = new THREE.Mesh(geo, m); o.frustumCulled = false; o.matrixAutoUpdate = false; o.renderOrder = order; sc.add(o); this.objs.push(o); return o; };
     this.skin.push(put(world.main, world.mat(VS, FS, {}, U), this.geos[0], -3), put(world.shad, world.mat(DVS, G.depthFS, { side: THREE.DoubleSide }, U), this.geos[0], 0));
-    const hg = hairGeometry(man, q.lite), DS = THREE.DoubleSide; put(world.main, world.mat(HVS, HFS, { side: DS }, U, { CORE: 1 }), hg, -2.5); put(world.main, world.mat(HVS, HFS, { side: DS, transparent: true, depthWrite: false, depthFunc: THREE.LessDepth, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }, U), hg, 50); put(world.shad, world.mat(HDVS, HDFS, { side: DS }, U), hg, 0);
+    const hg = hairGeometry(man, q.lite), DS = THREE.DoubleSide; put(world.main, world.mat(HVS, HFS, { side: DS }, U, { CORE: 1 }), hg, -2.5); put(world.main, world.mat(HVS, HFS, { side: DS, transparent: true, depthWrite: false, depthFunc: THREE.LessDepth, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor }, U), hg, 50).onAfterRender = r => { const gl = r.getContext(); forget(gl, gl.DEPTH_ATTACHMENT); }; /* the last thing drawn: depth has done its work */ put(world.shad, world.mat(HDVS, HDFS, { side: DS }, U), hg, 0);
     { const glassy = { transparent: true, depthWrite: false, depthFunc: THREE.GreaterDepth, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }, m = put(world.main, world.mat(MVS_(SKIN), MFS_, { ...glassy, side: THREE.BackSide }, U), this.geos[1], -3.9), h = put(world.main, world.mat(HMVS, HMFS, { ...glassy, side: DS }, U), hg, -3.8); for (const x of [m, h]) x.material.transparent = false; }
     put(world.main, world.mat(KVS, KFS, {}, { ...U, uK: u(this.id.head * 3) }), this.hornGeo = hornGeometry(man, q.lite), -2.6);
     const ball = new THREE.SphereGeometry(1, 18, 14); man.eye.forEach((c, i) => put(world.main, world.mat(EVS, EFS, {}, { ...U, uC: u(new THREE.Vector3(...c)), uR: u(man.eyer), uK: u(this.id.head * 3), uG: u(new THREE.Vector3((i ? -1 : 1) * .86, .10, -.46).normalize()) }), ball, -2.7));
