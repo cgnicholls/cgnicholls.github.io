@@ -1,0 +1,232 @@
+// Cloudline: start-up, the frame loop, the camera, input, and what happens when a run ends.
+import * as THREE from '../lib/three.module.min.js';
+import { load, A } from './assets.js';
+import { World } from './world.js';
+import { Post } from './post.js';
+import { Unicorn } from './uni.js';
+import { Run, Bot, PACE } from './logic.js';
+import { Sound } from './sound.js';
+import { UI } from './ui.js';
+import { Fx } from './fx.js';
+import { LANE, ROOF, PITCH, SUNS, VALLEY, HALLS, CAVE, DUSK, VEIL, clamp, lerp, damp, smooth } from './config.js';
+
+const store = { get(k, d) { try { const v = localStorage.getItem('cloudline.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('cloudline.' + k, JSON.stringify(v)); } catch { /* private mode: nothing is kept */ } } };
+const query = new URLSearchParams(location.search), coarse = matchMedia('(pointer: coarse)').matches, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const V3 = THREE.Vector3, V2 = THREE.Vector2, stage = document.getElementById('stage'), canvas = document.getElementById('view');
+const ui = new UI({ coarse }), sound = new Sound();
+
+// --- how much this machine can draw ------------------------------------------------------------------------
+const TIERS = {
+  low: { lite: 1, texSize: 512, cardSize: 512, aniso: 2, shadow: 1024, shadowFar: 44, hq: 0, line: [170, 350], wall: 60, mbTaps: 6, msaa: 0, px: .50e6, out: 1.0e6 },
+  medium: { lite: 1, texSize: 512, cardSize: 1024, aniso: 4, shadow: 1536, shadowFar: 60, hq: 0, line: [220, 418], wall: 100, mbTaps: 8, msaa: 2, px: .96e6, out: 2.2e6 },
+  high: { leafShadow: 1, texSize: 1024, cardSize: 1024, aniso: 8, shadow: 2048, shadowFar: 72, hq: 1, line: [230, 418], wall: 130, mbTaps: 10, msaa: 4, px: 2.3e6, out: 3.7e6 },
+  ultra: { leafShadow: 1, texSize: 1024, cardSize: 1024, aniso: 16, shadow: 3072, shadowFar: 80, hq: 1, line: [230, 418], wall: 190, mbTaps: 14, msaa: 4, px: 4.2e6, out: 5.2e6 },
+};
+function guess(gl) {
+  let name = ''; try { const e = gl.getExtension('WEBGL_debug_renderer_info'); name = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { /* not told */ }
+  if (/swiftshader|llvmpipe|software|basic render/i.test(name)) return 'low'; if (coarse || Math.min(screen.width, screen.height) < 700) return /adreno \(tm\) [3-5]|mali-[t4]|powervr/i.test(name) ? 'low' : 'medium';
+  if (/rtx (30[789]|40|50)|rx (69|7[89]|90)|apple m\d+ (pro|max|ultra)/i.test(name)) return 'ultra';
+  return /intel|uhd|iris|vega [3-9]\b/i.test(name) && !/arc/i.test(name) ? 'medium' : 'high';
+}
+
+let r, q, tier, world, post, runner, fx, main, cam; const res = { w: 0, h: 0, fw: 0, fh: 0, scale: 1, cssW: 1, cssH: 1 };
+function targets() { // make the buffers for this window, once, at full size
+  const b = stage.getBoundingClientRect(), dpr = Math.min(devicePixelRatio || 1, 3), W = Math.max(64, b.width), H = Math.max(64, b.height); res.cssW = W; res.cssH = H; ui.size(W, H);
+  const size = px => { const k = Math.min(1, Math.sqrt(px / (W * H * dpr * dpr))); return [Math.max(64, Math.round(W * dpr * k)) & ~1, Math.max(64, Math.round(H * dpr * k)) & ~1]; }, [cw, ch] = size(q.px), [ow, oh] = size(Math.max(q.px, q.out)); if (canvas.width !== ow || canvas.height !== oh) r.setSize(ow, oh, false);
+  if (cw !== res.fw || ch !== res.fh || main.samples !== q.msaa) { res.fw = cw; res.fh = ch; main.samples = q.msaa; main.dispose(); main.setSize(cw, ch); post.size(cw, ch); } rescale();
+}
+function rescale() { // a lower resolution only uses a corner of the same buffers: nothing is rebuilt, so nothing stutters
+  const w = res.w = Math.max(64, Math.round(res.fw * res.scale)) & ~1, h = res.h = Math.max(64, Math.round(res.fh * res.scale)) & ~1; main.viewport.set(0, 0, w, h); post.region(w, h); world.U.uInvRes.value.set(1 / w, 1 / h);
+}
+
+// --- the state of play -------------------------------------------------------------------------------------
+let state = 'load', paused = false, run, bot, origin = 0, time = 0, dead = null, introT = 9, resume = 1, slow = 1, shown = 0, kids = false, runs = store.get('runs', 0); const bestOf = { full: store.get('best', 0), kids: store.get('bestKids', 0) };
+const rig = { x: 0, y: 0, vy: 0, kick: 0, kv: 0, roll: 0, pitch: 0, s: 0, back: 4.4, up: 2.6, dip: 0, fov: 60, look: 0, hop: 0, hopT: 9, hopD: 0, shake: 0, lx: 0, ly: 0, ls: 0, side: 1, duck: 0 };
+const fly = [], look = { mb: 0, bloom: .10, rays: 0, vig: .55, sat: 1.05, con: .5, expo: .95, fade: 0, gn: .013, hurt: 0, lift: new V3(), gain: new V3(1, 1, 1), gam: new V3(1, 1, 1), sun: new V2(), foe: new V2(), lat: new V2(), time: 0 };
+// exposure and tint for each place: blossom valley, cloud halls, crystal cave, sunset isles, the veil
+const GRADE = [{ expo: .47, bloom: .055, sat: 1.18, con: .50, tint: [1.0, 1.0, .99] }, { expo: .42, bloom: .05, sat: 1.18, con: .54, tint: [1.0, 1.0, 1.0] }, { expo: .80, bloom: .22, sat: 1.12, con: .46, tint: [1.0, .985, 1.02] }, { expo: .43, bloom: .09, sat: 1.13, con: .48, tint: [1.0, .995, 1.0] }, { expo: .45, bloom: .05, sat: 1.10, con: .38, tint: [1.0, 1.0, 1.0] }];
+const typeAt = s => { const g = run.line.seg.find(g => s < g.s1) || run.line.seg[run.line.seg.length - 1]; return g ? g.type : VALLEY; };
+
+function reset(r0) { run = r0; origin = 0; dead = null; slow = 1; fly.length = 0; shown = 0; fx.clear(); runner.mode = 'run'; runner.blend = 0; runner.phase = .1; runner.lean = runner.yaw = runner.pitch = runner.bend = 0; runner.fresh = true; runner.visible = true; Object.assign(rig, { x: 0, y: 0, vy: 0, kick: 0, kv: 0, roll: 0, dip: 0, hop: 0, hopT: 9, shake: 0 }); look.hurt = 0; ui.coins(0, true); ui.distance(0); ui.hearts(run.kids ? run.hearts : 0); }
+function fresh(seed, k = kids) { reset(new Run(seed, k)); }
+// the title: she canters along one endless rainbow over the clouds at sunset, seen from in front with the low sun on her face
+function scene() { const r0 = new Run(1, true), P = { ...PACE.kids, speedAt: () => 12.5, distAt: t => 12.5 * t }; r0.P = P; r0.line = { P, trains: [{ id: 3, lane: 0, x: 0, S1: -900, S2: Infinity, t1: 0, v: 0, n: 4000, s: -900, vf: 1 }], obs: [], coins: [], path: [], seg: [{ type: DUSK, s0: -5e3, s1: 1e6 }], all: [], S: 1e9, extend() { }, prune() { } }; r0.t = 24; r0.kids = false; r0.hearts = 1; return r0; }
+function title() { state = 'title'; paused = false; bot = null; reset(scene()); fade = 0; ui.show('title', { best: bestOf.full, kids: bestOf.kids }); }
+function start(k = kids) { kids = k; if (paused) sound.pause(false); state = 'play'; paused = false; bot = query.has('auto') ? new Bot(run) : null; fresh(query.has('seed') ? +query.get('seed') : (Math.random() * 2 ** 31) | 0); if (query.has('auto')) bot = new Bot(run); introT = 0; resume = .25; fade = 0; settle = nb = span = 0; ui.show('play'); sound.begin(kids); hint.reset(); last = 0; kick(); }
+function pause(on) { if (state !== 'play' || paused === on) return; paused = on; if (on) { ui.show('pause', { quality: tier }); sound.pause(true); } else { ui.show('play'); sound.pause(false); resume = 0; last = 0; } kick(); }
+
+// one-line reminders during the first runs, shown just before each first obstacle
+const hint = {
+  need: null, seen: {}, reset() { this.need = kids || (runs < 2 && bestOf.full < 900) ? new Set(['jump', 'slide', 'left', 'right']) : null; this.cur = null; this.after = 0; ui.hint(null); },
+  step() { if (!this.need || !this.need.size) return; if (this.cur) { if (run.s > this.cur.S + 1) { this.cur = null; ui.hint(null); } return; } for (const p of run.line.path) if (p.S > run.s && p.S - run.s < run.u * (kids ? 1.35 : 1.05) && p.S > (this.after || 0) && this.need.has(p.act)) { this.cur = p; ui.hint(p.act); return; } },
+  did(a) { if (this.cur && this.cur.act === a) { this.after = this.cur.S; if (!kids) this.need.delete(a); this.cur = null; ui.hint(null, true); } },
+};
+
+// --- a run ends --------------------------------------------------------------------------------------------
+function crash(why, o) { // she drops on to her haunches and shakes her head, or slips away into the clouds between two rainbows
+  const u = run.u, os = o ? run.obsPos(o) : 0, next = run.line.trains.filter(t => t.lane === Math.round(clamp(run.x / LANE, -1, 1)) && t.S1 > run.s - 1).map(t => t.S1)[0] ?? 1e9;
+  dead = { why, t: 0, w: 1, s: run.s, cam: u * .8, x: run.x, y: run.y, p: run.s, vx: run.vx * .22, vy: why === 'fall' ? Math.min(run.vy, -2) : why === 'low' ? .4 : 1.6, v: u * (why === 'fall' ? .55 : .30), stop: why === 'fall' ? next - 1.4 : os - (why === 'low' ? 1.0 : 1.28), hit: false, land: typeAt(run.s) === VALLEY };
+  runner.why = why; runner.side = Math.random() < .5 ? -1 : 1; runner.go(why === 'fall' ? 'fall' : 'sit', .16); slow = .10; rig.shake = calm ? 0 : .8; sound.event('crash', { why }); if (o) fx.burst(run.x, ROOF + (why === 'low' ? 1.5 : .3), os, u * .4, o.type); else fx.burst(run.x, ROOF - .8, run.s + .5, u, 'fall'); ui.hint(null); try { navigator.vibrate && navigator.vibrate([40, 30, 70]); } catch { /* not allowed */ }
+}
+function tumble(d) { // where she goes after that
+  const D = dead, fall = D.why === 'fall', on = !fall && run.support(D.x, D.p), g = fall ? 15 : 18; D.v *= Math.exp(-(D.y <= .01 && !fall ? 3.6 : .7) * d); D.p += D.v * d; if (D.p > D.stop) { D.p = D.stop; if (D.v > 0) D.v = fall ? 0 : -D.v * .16; }
+  D.vy -= g * d; D.y += D.vy * d; const floor = on ? 0 : D.land ? -ROOF : -12; if (D.y < floor) { if (!D.hit && D.vy < -3) { D.hit = true; if (!on) { fx.petals(D.x, ROOF + floor, D.p, 2, 40, 1.3); sound.event('thicket'); } } D.y = floor; D.vy = 0; if (!on && runner.mode === 'fall') runner.go('sit', .3); } D.x += D.vx * d; D.vx *= Math.exp(-3 * d); st.x = D.x; st.y = ROOF + D.y; st.z = -(D.p - origin); st.speed = 6; st.lean = st.yaw = st.pitch = st.bend = 0; runner.update(d, st);
+}
+function finish() {
+  state = 'over'; runs++; const m = Math.floor(run.s), key = run.kids ? 'kids' : 'full', was = bestOf[key], rec = m > was && was > 0; if (m > was) bestOf[key] = m; store.set(run.kids ? 'bestKids' : 'best', bestOf[key]); store.set('runs', runs); store.set('size', [tier, +res.scale.toFixed(2)]); ui.coins(run.coins); ui.show('over', { m, coins: run.coins, best: bestOf[key], record: rec, kids: run.kids, why: dead.why, stops: run.line.all.filter(g => g.s0 < run.s).map(g => ({ type: g.type, p: (run.s - g.s0) / (g.s1 - g.s0) })) }); sound.event('over', { record: rec });
+}
+
+// --- one step of the world ---------------------------------------------------------------------------------
+const tmp = new V3(), tmp2 = new V3(), st = { speed: 0, air: 0, lean: 0, yaw: 0, pitch: 0, x: 0, y: 0, z: 0, bend: 0 };
+function simulate(dt) {
+  if (dead) { run.step(dt * dead.w); return; } let left = dt; const h = 1 / 120; while (left > 1e-6 && !run.dead) { const d = Math.min(h, left); left -= d; if (bot) bot.think(); run.step(d); }
+  for (const e of run.ev) switch (e.e) {
+    case 'jump': st.air = 0; runner.side = Math.random() < .5 ? 1 : -1; runner.jump(); sound.event('jump'); fx.sparks(run.x, ROOF + .05, run.s - .7, run.u, 12, 1.1); fx.hoof(run.x, run.s - .8, origin, run.u, 1.5); hint.did('jump'); break;
+    case 'land': if (!e.slide) { runner.phase = .52; runner.go('run', .15); } rig.kv -= Math.min(2.4, Math.abs(e.v) * .16); sound.event('land', { v: e.v }); fx.sparks(run.x, ROOF + .05, run.s + .7, run.u, 18, 1.2); fx.hoof(run.x, run.s + .8, origin, run.u, 2); break;
+    case 'slide': runner.side = Math.random() < .5 ? 1 : -1; if (!e.again) runner.go('slide', .13); sound.event('slide'); hint.did('slide'); break;
+    case 'up': runner.phase = .90; runner.go('run', .20); sound.event('up'); break;
+    case 'switch': rig.hopT = 0; rig.hopD = e.d; sound.event('switch', { d: e.d }); hint.did(e.d < 0 ? 'left' : 'right'); break;
+    case 'edge': sound.event('edge', { d: e.d }); break;
+    case 'edgeoff': runner.side = Math.random() < .5 ? 1 : -1; runner.go('fall', .16); break;
+    case 'coin': collect(e.c, e.n); break;
+    case 'clear': sound.event('clear', { type: e.o.type, x: e.o.x - run.x }); break;
+    case 'bump': fx.burst(e.o.x, ROOF + (e.o.type === 'low' ? 1.6 : .4), run.obsPos(e.o), run.u, e.o.type); fx.petals(e.o.x, ROOF + 1, run.obsPos(e.o), run.u, 40, 1.3); ui.hearts(run.hearts, 'lost'); rig.kv -= 1.6; runner.U.uFlash.value = .5; sound.event('bump'); hint.reset(); break;
+    case 'poof': fx.burst(e.o.x, ROOF + (e.o.type === 'low' ? 1.6 : .4), run.obsPos(e.o), run.u, e.o.type); sound.event('thicket'); break;
+    case 'heart': ui.hearts(run.hearts, 'won'); runner.U.uFlash.value = .6; sound.event('heart'); break;
+    case 'die': if (run.kids) ui.hearts(0, 'lost'); crash(e.why, e.o); break;
+  }
+  if (run.mode === 'fall' && runner.mode === 'air') runner.go('fall', .18); run.ev.length = 0;
+}
+function collect(c, n) { sound.event('coin', { n }); glow = Math.min(1, glow + .35); fx.sparks(c.x, ROOF + c.y, c.s, run.u, 5, .9); fx.petals(c.x, ROOF + c.y - .15, c.s, run.u, 3, .5, 6 + (c.c || 0)); if (state !== 'play') return; if (fly.length > 14) { shown++; ui.coins(shown); } else fly.push({ wx: c.x, wy: ROOF + c.y, ws: c.s, t: 0, x: 0, y: 0, z: 0, k: 1, a: c.s * 2.7, p: null, c: c.c }); }
+
+let skid = 0, glow = 0;
+function pose(dt) { // where the runner is and how he leans
+  const land = rig.hopT < .22 && run.mode === 'run' ? Math.sin(rig.hopT / .22 * Math.PI) * .20 : 0; rig.hopT += dt; const v = clamp(run.vx, -26, 26);
+  st.speed = run.u; st.air = run.mode === 'air' ? clamp(run.modeT / run.T, 0, 1) : st.air; st.lean = -v * .0135 * (run.mode === 'slide' ? .5 : 1); st.yaw = -v * .0125; st.bend = -v * .0105; st.pitch = 0; st.x = run.x; st.y = ROOF + run.y + land; st.z = -(run.s - origin);
+  runner.update(dt, st); if (runner.step && state !== 'load') { sound.event('step', { side: runner.step % 2 ? 1 : -1, v: run.u, hind: runner.step > 2 }); if (run.y <= .01) { runner.hoof(runner.step - 1, jv); fx.hoof(jv.x, origin - jv.z, origin, run.u, run.kids || state === 'title' ? .9 : .75); } }
+  if (run.mode === 'slide') { skid += dt * 80; while (skid > 1) { skid--; fx.sparks(run.x + (Math.random() - .5) * .3, ROOF + .04, run.s + .9 - Math.random() * 1.5, run.u, 1, 1.05); } }
+  glow = Math.max(0, glow - dt * 1.3); const U = runner.U; U.uGlow.value = .12 + glow * .9; U.uFlash.value = Math.max(0, U.uFlash.value - dt * 1.1); if (run.safe > 0) U.uFlash.value = Math.max(U.uFlash.value, .22 + .18 * Math.sin(time * 16)); U.uBow.value.set(Math.round(clamp(run.x / LANE, -1, 1)) * LANE, ROOF, run.support(run.x, run.s) ? 1 : .25, 0);
+}
+
+// --- the camera --------------------------------------------------------------------------------------------
+const camP = new V3();
+function camera(dt, real) {
+  const asp = res.cssW / res.cssH, p = smooth(1.45, .56, asp), back = lerp(4.9, 6.9, p), up = lerp(3.05, 4.30, p), pitch = lerp(-13.6, -17.2, p), f0 = lerp(58, 63, p), fast = clamp((run.u - 17) / 19, 0, 1); let s, x, y, yaw = 0, roll = 0, pit = pitch, fov = f0 + fast * 5; { let k = 0; for (const g of run.line.seg) if (g.type === CAVE) k = Math.max(k, smooth(g.s0 - 26, g.s0 - 6, run.s) * (1 - smooth(g.s1 - 2, g.s1 + 16, run.s))); rig.duck = k; }
+  rig.kv += (-rig.kick * 190 - rig.kv * 17) * dt; rig.kick += rig.kv * dt; rig.shake = Math.max(0, rig.shake - real * 1.5);
+  if (state === 'title') { // a slow drift round the runner while the title is up
+    const t = time * .16, a = .56 + .24 * Math.sin(t), d = lerp(4.5, 6.3, p); rig.x = damp(rig.x, run.x, 5, dt); s = run.s + .25 + Math.cos(a) * d; x = rig.x + Math.sin(a) * d; y = ROOF + 1.22 + .38 * Math.sin(t * .8 + 1); yaw = 180 - a * 57.2958; pit = lerp(-1.2, -2.2, p) - 3.2 * Math.sin(t * .8 + 1); fov = lerp(38, 46, p); rig.dip = 0;
+  } else {
+    if (!dead) { rig.x = damp(rig.x, run.x * lerp(.90, .94, p), 10.5, dt); rig.dip = damp(rig.dip, run.mode === 'slide' ? 1 : 0, 9, dt); rig.y = damp(rig.y, Math.max(run.y, -1.2) * .34, 12, dt); rig.s = run.s - back; rig.back = back; }
+    else { // ease to a stop behind him
+      dead.cam *= Math.exp(-2.6 * dt); dead.s += dead.cam * dt; const want = Math.min(dead.s - back * .92, dead.p - lerp(4.2, 5.8, p)); rig.s = damp(rig.s, want, 8, dt); rig.x = damp(rig.x, dead.x * .94, 5, real); rig.y = damp(rig.y, dead.why === 'fall' ? .25 : -.62, 3.2, real); }
+    pit += rig.duck * 1.6; s = rig.s; x = rig.x; y = ROOF + up - rig.duck * lerp(.25, .85, p) + rig.y - rig.dip * .66 + rig.kick * .10; roll = -run.vx * .0032 * (dead ? 0 : 1); rig.roll = damp(rig.roll, calm ? 0 : roll, 10, dt); roll = rig.roll; yaw = -run.vx * .055 * (dead ? 0 : 1); rig.look = damp(rig.look, calm ? 0 : yaw, 9, dt); yaw = rig.look; pit += rig.dip * 2.2 + rig.kick * .9 + clamp(run.y, -.4, 2) * -.55;
+    if (!calm && !dead) { const a = runner.phase * Math.PI * 2; if (runner.mode === 'run') { y += Math.sin(a) * .020 + Math.sin(a * 2) * .008; roll += Math.sin(a + 1) * .0016; }
+      y += (Math.sin(time * 23.1) + Math.sin(time * 37.7)) * .0024 * (1 + fast); x += Math.sin(time * 19.3) * .003 * (1 + fast); }
+    if (dead) { pit = lerp(pitch, dead.why === 'fall' ? -27 : -21, smooth(0, .9, dead.t)); fov = f0 + fast * 5 * (1 - smooth(0, .8, dead.t)); }
+    if (introT < 1.6) { // the run opens low and beside him, then the camera climbs into place
+      introT += real; const e = 1 - smooth(0, 1.5, introT); s = lerp(s, run.s - lerp(2.5, 3.6, p), e); x = lerp(x, run.x - lerp(2.3, 1.7, p), e); y = lerp(y, ROOF + .95, e); yaw = lerp(yaw, -Math.atan2(run.x + .25 - x, run.s + 2.2 - s) * 57.3, e); pit = lerp(pit, 1.5, e); fov = lerp(fov, lerp(54, 66, p), e); }
+    if (rig.shake > 0) { const k = rig.shake * rig.shake; x += Math.sin(time * 97 + 1) * .09 * k; y += Math.sin(time * 121) * .08 * k; roll += Math.sin(time * 83) * .02 * k; }
+  }
+  camP.set(x, y, -(s - origin)); cam.fov = fov; cam.aspect = res.cssW / res.cssH; cam.position.copy(camP); cam.rotation.set(pit * Math.PI / 180, yaw * Math.PI / 180, roll, 'YXZ'); cam.updateProjectionMatrix();
+  // while the title is up, slide the picture so he runs clear of the words
+  rig.side = damp(rig.side, state === 'title' ? 1 : 0, 3.2, real); if (rig.side > .001) { const e = cam.projectionMatrix.elements; e[8] = -lerp(.42, 0, p) * rig.side; e[9] = -lerp(.02, .30, p) * rig.side; } cam.updateMatrixWorld(); cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
+  // how far the camera moved this frame, for motion blur
+  const du = Math.max(run.u, 4), e = look.lat, tx = .5 / (Math.tan(fov * Math.PI / 360) * cam.aspect), ty = .5 / Math.tan(fov * Math.PI / 360); if (real > 0) { const ix = (x - rig.lx) / Math.max(dt, 1e-3), iy = (y - rig.ly) / Math.max(dt, 1e-3); e.set(clamp(-ix / du * tx, -.5, .5), clamp(-iy / du * ty, -.4, .4)); } rig.lx = x; rig.ly = y; return s;
+}
+const jv = new V3(), PAWS = [0, 1, 2, 3]; function weight() { // the soft dark she casts on the glass, hoof by hoof
+  const B = world.U.uBlob.value; PAWS.forEach((k, i) => { runner.hoof(i, jv); B[i].set(jv.x, jv.y, jv.z, .12); }); runner.joint('l2', jv); B[4].set(jv.x, jv.y - .35, jv.z, .46); }
+
+// --- drawing one frame -------------------------------------------------------------------------------------
+function coinsHome(dt) { // collected coins sail up to the counter
+  const [hx, hy, hr] = ui.coinSpot(), D = 1.7, f = res.cssH / 2 / Math.tan(cam.fov * Math.PI / 360), k1 = hr * D / f / .40; const tx = (hx / res.cssW * 2 - 1) * Math.tan(cam.fov * Math.PI / 360) * cam.aspect * D, ty = (1 - hy / res.cssH * 2) * Math.tan(cam.fov * Math.PI / 360) * D;
+  for (let i = fly.length - 1; i >= 0; i--) { const c = fly[i]; if (!c.p) { c.p = tmp.set(c.wx, c.wy, -(c.ws - origin)).applyMatrix4(cam.matrixWorldInverse).clone(); if (c.p.z > -1.2) c.p.z = -1.2; } c.t += dt / .42; const t = Math.min(1, c.t), e = t * t * (3 - 2 * t), l = 1 - (1 - t) * (1 - t); tmp2.set(lerp(c.p.x, tx, e), lerp(c.p.y, ty, l), lerp(c.p.z, -D, e)).applyMatrix4(cam.matrixWorld); c.x = tmp2.x; c.y = tmp2.y; c.z = tmp2.z; c.k = lerp(1, k1, e);  if (c.t >= 1) { fly.splice(i, 1); shown++; ui.coins(shown); } }
+}
+let expo = 1, fade = 0, blind = false, warm = true; const cur = [1, 1, 1];
+function tone(dt, camS) { const t = typeAt(camS + 6), g = GRADE[t]; look.sat = damp(look.sat, g.sat, 2.5, dt); look.con = damp(look.con, g.con, 2.5, dt); look.bloom = damp(look.bloom, g.bloom, 2, dt); expo = damp(expo, g.expo, 1.8, dt); for (let i = 0; i < 3; i++) cur[i] = damp(cur[i], g.tint[i], 2.5, dt); look.gain.set(...cur); const bl = look.lift.z = damp(look.lift.z, (g.blue || 0) * .017, 2, dt); look.lift.y = bl * .28; look.expo = expo; }
+function draw(dt, camS) {
+  const U = world.U, seg = run.line.seg, ent = run.entities(); ent.fly = fly;
+  runner.lod(state === 'play' && !dead && introT > 1.55 ? 1 : 0); U.uCam.value.copy(cam.position); U.uTime.value = time % 3600; U.uFoc.value = res.h / 2 / Math.tan(cam.fov * Math.PI / 360); weight(); { const d = -runner.joint('l2', jv).applyMatrix4(cam.matrixWorldInverse).z; if (d > .5 && !dead) { jv.applyMatrix4(cam.projectionMatrix); U.uHer.value.set((jv.x * .5 + .5) * res.w, (jv.y * .5 + .5) * res.h, 1.25 * U.uFoc.value / d, d); } else U.uHer.value.w = 0; }
+  world.wide = Math.tan(cam.fov * Math.PI / 360) * cam.aspect * (1 + Math.abs(cam.projectionMatrix.elements[8])) + Math.abs(Math.tan(cam.rotation.y)); world.cx = cam.position.x; world.back = state === 'title'; world.fill(seg, origin, camS, ent, time); runner.joint('l2', jv); world.air(jv); world.shadow(cam.position);
+  U.uInvVP.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse).invert(); world.begin(main); r.render(world.main, cam);
+  tmp.set(...SUNS[world.dusk ? 1 : 0]).multiplyScalar(500).add(cam.position).project(cam); look.sun.set(tmp.x * .5 + .5, tmp.y * .5 + .5); const ahead = tmp.z < 1; tmp.set(0, 0, -1e4).add(cam.position).project(cam); look.foe.set(tmp.x * .5 + .5, tmp.y * .5 + .5);
+  const facing = tmp.z < 1; look.mb = calm || !facing ? 0 : (dead ? Math.min(dead.cam, run.u) * slow : run.u) * .0088 * (state === 'title' ? .8 : 1); look.rays = warm ? .05 : ahead ? damp(look.rays, world.dusk ? .13 : .05, 3, dt) : 0; look.time = time % 61; look.fade = fade * fade * (3 - 2 * fade); post.run(main.texture, look, null);
+}
+
+// --- the loop ----------------------------------------------------------------------------------------------
+let last = 0, sm = 1 / 60, raf = 0, frames = 0, lag = 0;
+function kick() { if (!raf && !query.has('hold')) raf = requestAnimationFrame(tick); }
+function tick(now) {
+  raf = 0; if (state === 'load' || document.hidden) return; if (half && last && now - last < beat * 1450) { kick(); return; } if (!last) last = now - 1000 / 60; let real = clamp((now - last) / 1000, 0, .1); last = now; sm += (Math.min(real, .05) - sm) * .25; lag += real - sm; const fix = clamp(lag * .1, -.002, .002); lag -= fix; if (Math.abs(lag) > .06) lag = 0; const dt = clamp(sm + fix, .001, .05); if (!paused) adapt(real);
+  frame(paused ? 0 : dt); if (!paused) kick();
+}
+function frame(dt) {
+  if (resume < 1) resume = Math.min(1, resume + dt / 1.1); let k = resume < 1 ? .12 + .88 * smooth(0, 1, resume) : 1;
+  if (dead) { dead.t += dt; slow = dead.t < .07 ? .06 : lerp(.34, .95, smooth(.35, 1.2, dead.t)); k = slow; look.hurt = smooth(.02, .5, dead.t) * .6; look.vig = lerp(.55, .76, smooth(0, .8, dead.t)); for (const c of run.line.coins) if (!c.got && c.s < dead.s + 9 && (c.k -= dt * 4.5) < .03) c.got = true; if (dead.t > (dead.why === 'fall' ? 1.25 : 1.75) && state === 'play') finish(); } else look.vig = damp(look.vig, .55, 4, dt);
+  const d = dt * k; time += d; fade = Math.min(1, fade + dt * 2.6); if (!dead) while (run.s - origin > 960) origin += 480; if (d > 0) { simulate(d); if (!dead) pose(d); else tumble(d); }
+  fx.step(d); const s = camera(d, dt); coinsHome(d); tone(dt, s); if (!blind) draw(dt, s); if (state === 'play' && !dead) { ui.distance(run.s); hint.step(); } 
+  sound.update(dt, { u: dead ? dead.cam * slow : run.u, type: typeAt(s + 4), state, dead: !!dead, s: run.s, kids: run.kids }); frames++;
+}
+// Keep it smooth. A screen refreshes to a fixed beat, and what the eye catches is a frame that misses it, so missed beats are what
+// gets counted. An odd hiccup is forgiven; a steady trickle is answered with a slightly smaller picture, which costs nothing to change
+const beats = new Float32Array(256); let nb = 0, span = 0, beat = 1 / 60, half = false, saver = false, steady = 0, ceiling = 2, climbed = 99, since = 0, tries = 0, settle = 0;
+function adapt(real) {
+  if (query.has('fixed')) return; if ((settle += real) < 1.2) return; beats[nb++] = real; span += real; climbed += real; since += real; if ((span < 1.5 || nb < 20) && nb < 256) return;
+  // more frames than the beat allows means a faster screen than we thought; uneven timing alone never does
+  const v = beats.subarray(0, nb).sort(), fast = v[Math.floor(nb * .1)], avg = span / nb; if (avg < beat * .95 && fast > 1 / 260 && fast < beat * .8) beat = fast; const even30 = Math.abs(fast - 1 / 30) < .0025 && avg < .0365; if (saver && avg < 1 / 36) saver = false;
+  // iPhones give a page inside another page 30 frames a second at most until its first tap. That says nothing about their strength, so a title screen that slow does not count
+  if (state === 'title' && avg > .031) { nb = 0; span = 0; return; }
+  const want = saver ? 1 / 30 : half ? beat * 2 : beat; let late = 0; for (let i = 0; i < nb; i++) if (v[i] > want * 1.45) late++; const share = late / nb; nb = 0; span = 0;
+  if (share > .045 || avg > want * 1.10) {
+    steady = 0; const slip = climbed < 14; if (slip) { ceiling = res.scale * .97; since = 0; } climbed = 99; tries++;
+    if (beat < .0092 && !half) { if (res.scale > .84) res.scale *= .91; else { half = true; res.scale = 1; ceiling = 2; tries = 0; } rescale(); return; } // a 120 a second screen we cannot fill: draw every other refresh, evenly
+    if (tries === 4 && !saver && even30) { saver = true; res.scale = .9; ceiling = 2; rescale(); return; } // still exactly 30 whatever we give up: the phone is hot or saving power, so give most of the detail back
+    if (res.scale > .60) { res.scale = Math.max(.58, res.scale * (slip ? .93 : share > .5 ? .82 : share > .15 ? .88 : .94)); rescale(); } else if (q.msaa) { q.msaa = 0; targets(); } else if (beat < .0125 && !half) { half = true; res.scale = .8; ceiling = 2; rescale(); }
+  } else if (share < .02) { tries = 0; if (since > 240) { ceiling = 2; since = 0; } if (res.scale < 1 && ++steady >= 9) { steady = 0; const n = Math.min(1, res.scale * 1.05); if (n < ceiling * .985) { res.scale = n; climbed = 0; rescale(); } } } else steady = 0;
+}
+
+// --- input -------------------------------------------------------------------------------------------------
+const act = a => { if (state === 'play' && !paused && !dead && introT > .15) run.input(a); };
+const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'jump', KeyW: 'jump', Space: 'jump', ArrowDown: 'slide', KeyS: 'slide' };
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return; const a = KEYS[e.code]; if (a && state === 'play' && !paused) { e.preventDefault(); if (!e.repeat) act(a); return; } if (e.repeat) return; const onButton = document.activeElement && document.activeElement.tagName === 'BUTTON';
+  if (e.code === 'Escape' || e.code === 'KeyP') { if (state === 'play' && !dead) { e.preventDefault(); pause(!paused); } } else if (e.code === 'KeyM') { toggleSound(); } else if (e.code === 'Enter' || e.code === 'Space') { if (onButton) return; e.preventDefault(); go(); } else if (a) e.preventDefault();
+});
+function go() { if ((state === 'title' && ui.view === 'title') || (state === 'over' && performance.now() - ui.since > 350)) { sound.unlock(); start(state === 'title' ? false : kids); } else if (state === 'play' && paused) { sound.unlock(); pause(false); } }
+{ // a swipe acts while the finger is still moving. One stroke is one move; turning a corner, doubling back or pausing starts the next
+  let id = null, x = 0, y = 0, px = 0, py = 0, pt = 0, dir = null, moved = false; const T = () => clamp(Math.min(res.cssW, res.cssH) * .058, 18, 34);
+  stage.addEventListener('pointerdown', e => { if (e.target.closest('button,a,.small')) return; if (id !== null) return; id = e.pointerId; x = px = e.clientX; y = py = e.clientY; pt = e.timeStamp; dir = null; moved = false; try { stage.setPointerCapture(id); } catch { /* fine without */ } });
+  stage.addEventListener('pointermove', e => {
+    if (e.pointerId !== id) return; const ev = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+    for (const m of ev.length ? ev : [e]) {
+      const mx = m.clientX - px, my = m.clientY - py; if (m.timeStamp - pt > 130) { if (dir) { x = px; y = py; } dir = null; } px = m.clientX; py = m.clientY; if (mx || my) pt = m.timeStamp;
+      if (dir) { const flat = dir === 'left' || dir === 'right', on = dir === 'left' ? -mx : dir === 'right' ? mx : dir === 'jump' ? -my : my; if (on > 0 && on >= Math.abs(flat ? my : mx)) { x = px; y = py; } }
+      const dx = px - x, dy = py - y, ax = Math.abs(dx), ay = Math.abs(dy); if (Math.max(ax, ay) < T() * (dir ? 1.25 : 1)) continue; const d = ax > ay * 1.05 ? (dx < 0 ? 'left' : 'right') : ay > ax * 1.05 ? (dy < 0 ? 'jump' : 'slide') : null; if (!d) continue; act(d); dir = d; x = px; y = py; moved = true;
+    }
+  });
+  const up = e => { if (e.pointerId === id) id = null; }; stage.addEventListener('pointerup', up); stage.addEventListener('pointercancel', up); stage.addEventListener('click', e => { if (state !== 'play' && !moved && !e.target.closest('button,a,.small') && !['options', 'credits', 'pause'].includes(ui.view)) go(); });
+  for (const n of ['touchstart', 'touchmove']) stage.addEventListener(n, e => { if ((state === 'play' || n === 'touchmove') && !e.target.closest('button,a,.sheet') && e.cancelable) e.preventDefault(); }, { passive: false }); for (const n of ['contextmenu', 'dragstart', 'selectstart', 'gesturestart']) stage.addEventListener(n, e => e.preventDefault());
+}
+function toggleSound() { sound.on = !sound.on; store.set('sound', sound.on); ui.toggles({ sound: sound.on, music: sound.music }); }
+ui.on = { play: () => { sound.unlock(); start(false); }, kids: () => { sound.unlock(); start(true); }, again: go, resume: () => { sound.unlock(); pause(false); }, pause: () => pause(true), restart: () => { sound.unlock(); start(); }, quit: () => { sound.pause(false); title(); last = 0; kick(); }, sound: () => { sound.unlock(); toggleSound(); }, music: () => { sound.unlock(); sound.setMusic(!sound.music); store.set('music', sound.music); ui.toggles({ sound: sound.on, music: sound.music }); },
+  quality: n => { store.set('quality', n); if (n === tier) return; ui.reload(); } , full: () => { try { const d = document; if (d.fullscreenElement) d.exitFullscreen(); else d.documentElement.requestFullscreen().catch(() => { }); } catch { /* refused */ } } };
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (state === 'play' && !dead) pause(true); sound.pause(true); } else { last = 0; if (!paused) sound.pause(false); kick(); } });
+addEventListener('blur', () => { if (state === 'play' && !dead && !query.has('auto')) pause(true); });
+let sizing = 0; const onSize = () => { cancelAnimationFrame(sizing); sizing = requestAnimationFrame(() => { if (!r || state === 'load') return; targets(); if (paused) { kick(); } }); }; addEventListener('resize', onSize); addEventListener('orientationchange', onSize); if (window.ResizeObserver) new ResizeObserver(onSize).observe(stage);
+
+// --- start-up ----------------------------------------------------------------------------------------------
+async function boot() {
+  try { r = new THREE.WebGLRenderer({ canvas, antialias: false, depth: false, stencil: false, alpha: false, powerPreference: 'high-performance', preserveDrawingBuffer: query.has('keep') }); } catch { ui.fail('This game draws in 3D, and this browser has 3D graphics (WebGL 2) turned off or missing. Try it in an up-to-date Chrome, Safari, Edge or Firefox.'); return; }
+  const gl = r.getContext(); if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) { ui.fail('This game needs a graphics feature (floating-point drawing) that this device does not have. A newer phone or computer will run it.'); return; }
+  r.setPixelRatio(1); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.autoClear = false; r.setClearColor(0, 0); r.debug.checkShaderErrors = query.has('debug'); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (state === 'play' && !dead) pause(true); state = 'load'; ui.fail('The graphics were reset by your device. Reload the page to carry on.', true); });
+  const saved = store.get('quality', 'auto'); tier = query.get('q') || (saved !== 'auto' && TIERS[saved] ? saved : guess(gl)); q = { ...TIERS[tier], fxaa: 1 }; { const z = store.get('size', null); if (z && z[0] === tier && !query.has('fixed')) res.scale = clamp(z[1] * 1.05, .66, 1); } /* begin near the size that held steady last time */
+  ui.tier(saved === 'auto' ? 'auto' : tier); sound.on = store.get('sound', true); sound.setMusic(store.get('music', true)); ui.toggles({ sound: sound.on, music: sound.music });
+  try { const heard = sound.load(); await load(q, p => ui.progress(p * .92)); await Promise.race([heard, new Promise(f => setTimeout(f, 6000))]); /* a slow sound joins in later */ } catch (e) { console.error(e); ui.fail('Part of the game did not arrive. Check your connection, then reload the page.', true); return; }
+  world = new World(r, q, A); post = new Post(r, q); runner = new Unicorn(world, A.uniMan, A.uniBuf, { A: A.tex.uniA, D: A.tex.uniD, H: A.tex.hair }); fx = new Fx(world); cam = new THREE.PerspectiveCamera(60, 1, .12, 5000); cam.matrixAutoUpdate = true; main = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, samples: q.msaa, resolveDepthBuffer: false }); targets(); ui.progress(.95); await new Promise(f => setTimeout(f, 30));
+  // draw every place once behind the loading screen, so nothing compiles or uploads mid-run
+  state = 'title'; fresh(7); try { pose(.016); camera(.016, .016); for (const k of [1, 0]) { runner.lod(k); world.prime(main, cam); } } catch (e) { console.error(e); } const real = run; for (const t of [VEIL, DUSK, CAVE, HALLS, VALLEY]) { const g = run.line.seg.find(g => g.type === t) || run.line.seg[0]; run.s = g.s0 + (t === VEIL ? 2 : 30); run.x = 0; origin = Math.floor(run.s / 480) * 480; rig.s = run.s - 4; run.line.extend(run.s + 480); try { pose(.016); const s = camera(.016, .016); draw(.016, s); } catch (e) { console.error(e); } await new Promise(f => setTimeout(f, 0)); ui.progress(.95 + .01 * (5 - t)); } run = real; warm = false;
+  ui.progress(1); if (query.has('play') || query.has('auto')) { start(query.has('kids')); } else title(); ui.ready(); kick(); window.ready = 1;
+}
+// for tests: step the game by hand
+window.game = { GRADE, look, sound, rescale, get mainRT() { return main; }, get renderer() { return r; }, get world() { return world; }, get run() { return run; }, get rig() { return rig; }, get state() { return state; }, get q() { return q; }, get res() { return res; }, step(n, dt = 1 / 60) { cancelAnimationFrame(raf); raf = 1; for (let i = 0; i < n; i++) { blind = i < n - 1; frame(dt); } blind = false; }, until(f, max = 2000, dt = 1 / 60) { let n = 0; blind = true; while (!f() && n++ < max) frame(dt); blind = false; return n; }, seek(s) { while (run.s < s && !run.dead) { if (bot) bot.think(); run.step(1 / 60); run.ev.length = 0; } origin = Math.floor(run.s / 480) * 480; rig.x = run.x; introT = 9; }, act, start, title, pause, crash: (w, o) => run.die(w, o), get runner() { return runner; }, get dead() { return dead; }, get frames() { return frames; },
+  place(s) { run.s = s; run.t = run.P.timeAt(s); run.u = run.P.speedAt(s); if (run.line.S < s + 420) run.line.extend(s + 480); origin = Math.floor(s / 480) * 480; st.z = -(s - origin); runner.update(0, st); const c = camera(0, 0); draw(0, c); return c; } }; // stand her at s with time stopped, for the test that looks for jumps in the distance
+boot();

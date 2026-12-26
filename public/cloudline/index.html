@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Cloudline</title>
+<!-- Unlisted on purpose: nothing else on the site links here, and search engines are asked to leave it out.
+     The game's own files are in v1/. To release a change, give that folder the next number and change every
+     "v1" in this page to match, so that no browser ever mixes old files with new ones. -->
+<meta name="description" content="A unicorn gallops along rainbows above the clouds. Leap the logs, slide under the trees and gather flowers. Plays in the browser, with an easier mode for children.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#20143c">
+<link rel="canonical" href="https://cgnicholls.github.io/cloudline/">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Cloudline">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:title" content="Cloudline">
+<meta property="og:description" content="A unicorn gallops along rainbows above the clouds. Leap the logs, slide under the trees and gather flowers. Plays in the browser, with an easier mode for children.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cgnicholls.github.io/cloudline/">
+<meta property="og:image" content="https://cgnicholls.github.io/cloudline/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A white unicorn galloping along a rainbow, past floating islands of blossom trees at sunset">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="v1/css/fonts.css">
+<link rel="stylesheet" href="v1/css/game.css">
+<style>
+/* Opened from its home-screen icon, the game reaches the very edges. On iPhones 100% can fall short there; 100vh does not. */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body, #stage { height: 100vh; } }
+</style>
+</head>
+<body>
+<div id="stage" data-view="load">
+  <canvas id="view" aria-label="The game: a white unicorn galloping along a rainbow above the clouds"></canvas>
+  <div class="scrim"></div>
+
+  <div class="hud">
+    <button class="icon" data-do="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></button>
+    <div class="hearts" hidden><i></i><i></i><i></i></div>
+    <div class="count" aria-live="off"><img src="v1/assets/icon_flower.svg" alt="Flowers" width="64" height="64"><b id="coins">0</b></div>
+    <div class="far"><span id="far">0</span> m</div>
+  </div>
+  <div class="hint" aria-live="polite"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 40V9M11 21 24 8l13 13"/></svg><span></span></div>
+
+  <main class="sheet">
+    <section class="mark">
+      <h1>Cloudline</h1>
+      <div class="rail"><i></i></div>
+    </section>
+
+    <section class="v load">
+      <p class="lead" id="loadsay">Painting the clouds</p>
+      <p class="how"></p>
+    </section>
+
+    <section class="v title">
+      <div class="row"><button class="go" data-do="play">Play</button><button class="go kid" data-do="kids"><span class="trio" aria-hidden="true"><i></i><i></i><i></i></span>Kids’ mode</button><button class="plain" data-do="options">Options</button></div>
+      <p class="how"></p>
+      <p class="best" id="best"></p>
+    </section>
+
+    <section class="v pause">
+      <h2>Paused</h2>
+      <div class="row"><button class="go" data-do="resume">Carry on</button><button class="plain" data-do="restart">Start again</button><button class="plain" data-do="quit">Title screen</button></div>
+      <div class="set"></div>
+    </section>
+
+    <section class="v options">
+      <h2>Options</h2>
+      <div class="set"></div>
+      <div class="row"><button class="go" data-do="back">Done</button><button class="plain" data-do="full" id="full" hidden>Full screen</button><button class="plain" data-do="credits">Credits</button></div>
+    </section>
+
+    <section class="v credits">
+      <h2>Credits</h2>
+      <div class="small" tabindex="0">
+        <p>Cloudline was built from these pieces, used with thanks. Everything else in it is original, including the unicorn, who was sculpted, groomed and set galloping in code, and the clouds, which were grown puff by puff and lit by tracing sunlight through them.</p>
+        <p>Morning and evening skies, bark and rock photographs: Poly Haven, CC0. Moss scan: ambientCG, CC0. The cherry trees, flowers, meadow, crystals and islands were all made for this game, as were the music and sounds.</p>
+        <p>Drawing library: three.js, MIT licence. Lettering: Bagel Fat One and Fredoka, SIL Open Font License. The full licence texts are in licences.txt, beside this page.</p>
+      </div>
+      <div class="row"><button class="go" data-do="back">Done</button></div>
+    </section>
+
+    <section class="v over">
+      <p class="lead" id="why"></p>
+      <p class="big"><span id="dist">0</span> m</p>
+      <p class="tally"><img src="v1/assets/icon_flower.svg" alt="" width="64" height="64"><b id="got">0</b> <span id="bestline"></span></p>
+      <ol class="stops" id="stops" aria-label="Where this run went"></ol>
+      <div class="row"><button class="go" data-do="again">Run again</button><button class="plain" data-do="quit">Title screen</button></div>
+    </section>
+
+    <section class="v fail"><p class="lead" id="oops"></p><div class="row"><button class="go" data-do="reload">Reload</button></div></section>
+  </main>
+</div>
+<script type="module">
+// Once the game has arrived, keep a copy on this device, so that it opens quickly next time and without a connection.
+// Nothing is copied while someone is playing.
+const V = 'v1', HOME = new URL('./', location).href, stage = document.getElementById('stage');
+const wait = ms => new Promise(done => setTimeout(done, ms));
+const idle = async () => { while (['load', 'play', 'fail'].includes(stage.dataset.view)) await wait(2000); };
+const used = () => performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(HOME + V + '/'));
+performance.setResourceTimingBufferSize(1000);
+addEventListener('beforeinstallprompt', e => e.preventDefault()); // no pop-up over the game; "Install" stays in the browser's menu
+
+async function keep() {
+  await navigator.serviceWorker.register('sw.js');
+  const name = 'cloudline-' + V, copy = await caches.open(name), had = new Set((await copy.keys()).map(r => r.url));
+  for (let u; u = used().find(u => !had.has(u)); had.add(u)) { await idle(); await copy.add(u); }
+  const page = await fetch(HOME, { cache: 'no-cache' });
+  if (!page.ok || !(await page.clone().text()).includes(V + '/js/main.js')) return; // a newer version is out: it will be kept when it is opened
+  await copy.put(HOME, page); // last, so that a page is only ever kept with all of its files
+  for (const k of await caches.keys()) if (k.startsWith('cloudline-') && k !== name) await caches.delete(k);
+}
+if ('serviceWorker' in navigator && 'caches' in window) wait(2500).then(idle).then(keep).catch(() => { /* no room or not allowed: the game then needs a connection each time */ });
+</script>
+<script type="module" src="v1/js/main.js"></script>
+</body>
+</html>
