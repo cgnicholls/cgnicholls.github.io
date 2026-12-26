@@ -111,7 +111,9 @@ addEventListener('beforeinstallprompt', e => e.preventDefault()); // no pop-up o
 async function keep() {
   await navigator.serviceWorker.register('sw.js');
   const name = 'cloudline-' + V, copy = await caches.open(name), had = new Set((await copy.keys()).map(r => r.url));
-  for (let u; u = used().find(u => !had.has(u)); had.add(u)) { await idle(); await copy.add(u); }
+  const next = () => { const u = used().find(u => !had.has(u)); if (u) had.add(u); return u; };
+  const some = async () => { for (let u; u = next();) { await idle(); await copy.add(u); } };
+  await Promise.all([some(), some(), some(), some(), some(), some()]); // six at a time
   const page = await fetch(HOME, { cache: 'no-cache' });
   if (!page.ok || !(await page.clone().text()).includes(V + '/js/main.js')) return; // a newer version is out: it will be kept when it is opened
   await copy.put(HOME, page); // last, so that a page is only ever kept with all of its files
