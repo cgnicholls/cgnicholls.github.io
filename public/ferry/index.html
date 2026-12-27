@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Ferry</title>
+<!-- Unlisted on purpose: nothing else on the site links here, and search engines are asked to leave it out.
+     The game's own files are in v1/. To release a change, give that folder the next number, so that no browser
+     ever mixes old files with new ones.
+     There is no private data here. Guests' sums stay in their own browser until they close the page. -->
+<base href="v1/">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eOa9gD1hqVcsf7rqro3lxVYrW9G88VJZH5C9O34wQQk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="description" content="Fill two ten-seat ferries with furry passengers and learn to add and take away by making ten. Plays in the browser, made for an iPad.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="saves" content="">
+<link rel="canonical" href="https://cgnicholls.github.io/ferry/">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ferry">
+<meta property="og:title" content="Ferry">
+<meta property="og:description" content="Fill two ten-seat ferries with furry passengers and learn to add and take away by making ten. Plays in the browser, made for an iPad.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cgnicholls.github.io/ferry/">
+<meta property="og:image" content="https://cgnicholls.github.io/ferry/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Two red wooden ferries on a lake, full of furry animals in life jackets">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#9fb6c8">
+<link rel="icon" type="image/png" sizes="180x180" href="../icon-180.png">
+<link rel="stylesheet" href="./style.css">
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+</head>
+<body data-at="load">
+<canvas id="view" aria-hidden="true"></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<div id="sign"><p id="sum" role="heading" aria-level="1"></p><p id="ask" aria-live="polite"></p><ol id="dots" aria-hidden="true"></ol></div>
+<button class="round" id="homeB" data-go="home" aria-label="Back to the harbour"><svg viewBox="0 0 24 24"><path d="M3.5 11.5 12 4l8.5 7.5M6 10v9.5h4.5V14h3v5.5H18V10"/></svg></button>
+<button class="round" id="sayB" aria-label="Say it again"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg></button>
+<div id="keys" role="group" aria-label="Numbers"></div>
+
+<section class="panel" id="title"><h1>Ferry</h1><p id="nextL"></p><button class="go" id="goB" data-go="sail">All aboard!</button><div class="pair"><button class="wood" data-go="board">Crossings</button><button class="wood" id="whoB" data-go="who">Who’s playing?</button></div><p id="lampL"></p></section>
+<button id="grownB" aria-label="Grown-ups: press and hold">Grown-ups<small>press and hold</small></button>
+
+<section class="panel sheet" id="end"><h2 id="endH"></h2><ul id="endL"></ul><button class="go" data-go="sail">Sail again</button><button class="wood" data-go="home">Harbour</button></section>
+<section class="panel sheet" id="board"><h2>Crossings</h2><ol id="rows" class="scroll"></ol><button class="wood" data-go="home">Harbour</button></section>
+<section class="panel sheet" id="who"><h2>Who’s sailing?</h2><div id="names"></div><form id="newF"><label for="newN">New captain’s name</label><input id="newN" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button class="go">Welcome aboard</button></form></section>
+<section class="panel sheet" id="login"><h2>Log in</h2><p>Log in to see your captains and keep their sums from one day to the next. Guests can sail without it.</p><form id="logF"><input name="username" value="family" autocomplete="username" hidden><label for="logP">Family password</label><input id="logP" type="password" name="password" maxlength="200" autocomplete="current-password" enterkeyhint="go"><p id="logT" role="status"></p><button class="go">Log in</button></form><button class="wood" data-go="home">Play as a guest</button></section>
+<section class="panel" id="grown"><button class="wood" data-go="home">Back to the harbour</button><div id="gBody" class="scroll"></div></section>
+
+<div id="load"><p class="name">Ferry</p><div id="rail"><i id="bar"></i></div><p id="loadT">Filling the harbour…</p></div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>

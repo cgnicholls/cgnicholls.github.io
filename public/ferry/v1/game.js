@@ -1,0 +1,189 @@
+import { makeWorld } from './world.js';
+import * as L from './learn.js';
+import * as S from './sound.js';
+import * as C from './saves.js';
+const $ = id => document.getElementById(id), Q = new URLSearchParams(location.search), rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.random() * a.length | 0];
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, FAST = +Q.get('fast') || 1;
+
+// ---------- saving: one record for each child, on this device and with the artifact ----------
+let all = { who: null, kids: {}, mute: false }, canSave = true;
+try { all = { ...all, ...C.read() }; } catch { canSave = false; }
+const keep = () => { try { C.write(all); } catch { canSave = false; } }, store = () => { keep(); C.push(); };
+const newer = () => { keep(); if (!W || trip) return; const at = document.body.dataset.at; if (at === 'title') home(); else if (at === 'who' && !$('newN').value) who(); };
+const kid = () => all.kids[all.who];
+self.claude?.hot?.snapshot?.(() => ({ all }));
+
+// ---------- time and movement ----------
+let W, V3, clock = 0, tweens = [], trip = null, busy = 0; class Stop extends Error {}
+const ease = t => t * t * (3 - 2 * t), back = t => 1 + 2.2 * (t - 1) ** 3 + 1.2 * (t - 1) ** 2;
+const move = (d, f) => new Promise((ok, no) => tweens.push({ t: 0, d: d / FAST, f, ok, no, trip })), wait = s => move(s, () => {});
+const step = dt => { const T = tweens; tweens = []; for (const a of T) { if (a.trip && a.trip !== trip) { a.no(new Stop()); continue; } a.t += dt; const k = Math.min(1, a.t / a.d); a.f(k); k < 1 ? tweens.push(a) : a.ok(); } };
+
+// ---------- the stage ----------
+let P = false, lay; // P: tall screen, ferries one above the other like two ten-frames
+function layout() {
+  const w = innerWidth, h = innerHeight, a = w / h; P = a < 1.02; const fov = P ? 47 : 46, tn = Math.tan(fov * Math.PI / 360), need = P ? 6.35 : 12.35, e = (P ? 27 : 22.5) * Math.PI / 180, hz = P ? .10 : .155;
+  const d = need / 2 / (Math.min(a, 1.75) * tn) + (P ? 1.1 : .6), cy = .5 + d * Math.sin(e), cz = d * Math.cos(e), p = Math.atan((1 - 2 * hz) * tn), lz = P ? -6.2 : -3.6, D = cz - lz, half = D * a * tn, D2 = (cz + 34) * a * tn, ly = cy + D * Math.tan(p) * .0 + D * ((hz - (P ? .012 : .035)) * 2 * tn);
+  lay = { fov, cam: [0, cy, cz], look: [0, cy - Math.tan(p) * 10, cz - 10], boats: P ? [[0, 0, -2.72], [0, 0, 0]] : [[-3.02, 0, 0], [3.02, 0, 0]], lights: [half * (P ? .97 : .955), ly, lz], span: P ? 7.5 : 9.5, sunZ: P ? -.5 : .8,
+    props: { luggage: P ? null : [-3.35, .635, 2.7, .12], buoy: P ? [-3.6, 0, -12] : [-6.6, 0, -9.5], ring: P ? null : [0, .58, 1.92] }, jettyX: P ? 3.02 : 0, isle: P ? [D2 * .52, .62] : [D2 * .70, .74], mist: P ? [{ z: -14, y: -1.5, s: 1.9, off: .2, run: .0012, wisp: 1, haze: .45, foot: [-.1, .7] }, { z: -4.3, y: -.75, s: 1.15, off: .55, run: .0022, haze: .22 }, { z: -1.4, y: -.5, s: 1.0, off: .1, run: -.003 }, { z: 1.25, y: -.55, s: 1.06, off: .62, run: .004 }, { z: 2.0, y: .2, s: .62, off: .35, run: -.006, wisp: 1, foot: [.62, .9] }, { z: 2.35, y: .15, s: .6, off: .8, run: .005, wisp: 1, foot: [.64, 1.05] }]
+      : [{ z: -15, y: -2.0, s: 2.2, off: .2, run: .0012, wisp: 1, haze: .45, foot: [-.1, .8] }, { z: -1.9, y: -.8, s: 1.12, off: .55, run: .0022, haze: .18 }, { z: 1.3, y: -.5, s: .92, off: .1, run: -.0035 }, { z: 2.0, y: .15, s: .72, off: .35, run: .006, wisp: 1, foot: [.62, .9] }, { z: 2.3, y: .12, s: .66, off: .8, run: -.005, wisp: 1, foot: [.64, 1.05] }] };
+  W.setLayout(lay, w, h, Math.min(devicePixelRatio || 1, 2) * quality); requeue();
+}
+const jy = .635, spot = (i, n) => { if (P) { const r = i / 5 | 0, c = Math.min(5, n - r * 5); return new V3((i % 5 - (c - 1) / 2 + (r && c % 2 ? .5 : 0)) * 1.02, jy, 2.35 + r * .92); } const r = i / 5 | 0, c = Math.min(5, n); return new V3(2.35 + (i % 5 - (c - 1) / 2 + r / 2) * .86, jy, 2.32 + r * .86); };
+let queue = [], riders = [[], []];
+const requeue = () => queue.forEach((p, i) => p.pos.copy(spot(i, queue.length)));
+const folk = (kind, pos, boat) => { const p = { kind, pos: pos.clone(), boat, phase: rnd(0, 6), yaw: rnd(-.12, .12), size: rnd(.96, 1.04) }; W.folk.add(p); return p; };
+const clear = () => { W.folk.clear(); queue = []; riders = [[], []]; W.boats.forEach(b => b.setCushions([])); labels.innerHTML = ''; tags.length = 0; };
+const world = p => p.boat ? p.pos.clone().add(p.boat.g.position) : p.pos.clone();
+async function hopTo(p, to, boat, d = .5, high = .85) { // one leap, landing with a little squash
+  const a = world(p), y0 = p.yaw; p.boat = null; const aim = () => boat ? to.clone().add(boat.g.position) : to, dir = Math.atan2(aim().x - a.x, Math.max(.4, aim().z - a.z)); p.pos.copy(a);
+  await move(d, k => { const b = aim(), q = ease(k); p.pos.lerpVectors(a, b, q); p.floor = k < .5 ? a.y : b.y; p.air = Math.sin(k * Math.PI); p.pos.y = a.y + (b.y - a.y) * q + high * 4 * k * (1 - k); p.squash = k < .12 ? k * 1.4 : -.12 * Math.sin(k * Math.PI); p.yaw = y0 + Math.sin(k * Math.PI) * dir * .5; p.lean = Math.sin(k * Math.PI * 2) * .12; });
+  p.boat = boat || null; p.pos.copy(to); p.air = 0; p.floor = undefined; p.yaw = y0; p.lean = 0; if (boat) dip(boat, .035); move(.26, k => p.squash = .2 * Math.sin(k * Math.PI) * (1 - k)).catch(() => {});
+}
+const dip = (b, d) => { move(.7, k => b.dip = -d * Math.sin(k * Math.PI * 2.5) * (1 - k)).catch(() => {}); };
+const jump = (p, h = .3, d = .42) => { const y = p.pos.y; return move(d, k => { p.pos.y = y + h * 4 * k * (1 - k); p.floor = p.boat ? undefined : y; p.air = Math.sin(k * Math.PI); p.squash = -.08 * Math.sin(k * Math.PI); }).then(() => { p.pos.y = y; p.air = 0; p.floor = undefined; p.squash = 0; }); };
+async function sail(from, to, d) { // both ferries together
+  const s = W.boats.map(() => from); await move(d, k => W.boats.forEach((b, i) => { const q = from > to || to === 0 ? 1 - (1 - k) ** 3 : k * k * k, x = s[i] + (to - s[i]) * q; b.speed = (x - b.dx) * 60 * .5; b.dx = x; })); W.boats.forEach(b => b.speed = 0);
+}
+const steam = (n = 3) => { W.boats.forEach(b => { for (let i = 0; i < n; i++) setTimeout(() => W.puff(new V3(b.g.position.x - 2.38, 1.6, b.g.position.z - .05), .8 + i * .12), i * 170); }); };
+
+// ---------- numbers that float over things ----------
+const labels = $('labels'), tags = [];
+const tag = (txt, at, cls = '', dy = 1.12) => { const e = document.createElement('b'); e.textContent = txt; e.className = cls; labels.append(e); const t = { e, at, dy }; tags.push(t); put(t); return t; };
+const put = t => { const v = typeof t.at === 'function' ? t.at() : world(t.at); v.y += t.dy; const [x, y] = W.screen(v); t.e.style.transform = `translate(${x}px,${y}px)`; };
+const untag = () => { for (const t of tags.splice(0)) { t.e.classList.add('gone'); setTimeout(() => t.e.remove(), 260); } };
+const overBoat = (n, txt) => tag(txt, () => W.boats[n].g.position.clone(), 'boat', P ? 2.0 : 2.3);
+
+// ---------- the sign and the number tiles ----------
+const sum = $('sum'), askEl = $('ask'), keys = $('keys'); let answer = null, sayAgain = [];
+const SAY = { fill: 'How many more to fill the boat?', first: 'How many more to fill the first boat?', left: 'How many are left on the jetty?', second: 'How many for the second boat?', all: 'How many altogether?', come: 'How many are still to come?' };
+const eq = (f, a) => { const x = a == null ? '<i>?</i>' : `<em>${a}</em>`; sum.innerHTML = f.kind === 'bond' ? `${f.a} + ${x} = 10` : `${f.a} ${f.kind === 'sub' ? '−' : '+'} ${f.b} = ${x}`; sum.setAttribute('aria-label', sum.textContent); };
+const prompt = (t, ...voice) => { askEl.textContent = t; sayAgain = voice; talk(voice); };
+let talkId = 0; async function talk(v) { const id = ++talkId; for (const k of v) { await S.say(k); if (id !== talkId) return; } }
+function tiles(hi) { keys.innerHTML = ''; for (let i = hi ? 11 : 1; i <= (hi ? 20 : 10); i++) { const b = document.createElement('button'); b.textContent = i; b.dataset.n = i; keys.append(b); } }
+keys.addEventListener('pointerdown', e => { const b = e.target.closest('button'); if (b && answer) press(b); }); keys.addEventListener('click', e => { const b = e.target.closest('button'); if (b && answer && e.detail === 0) press(b); });
+addEventListener('keydown', e => { if (!answer || e.repeat) return; if (/^\d$/.test(e.key)) { const d = +e.key, n = keys.firstChild?.textContent === '11' ? 10 + (d || 10) : d || 10, b = keys.querySelector(`[data-n="${n}"]`); b && press(b); } });
+const press = b => { const r = answer; answer = null; S.tap(); talkId++; S.hush(); b.classList.add('on'); keys.classList.add('wait'); r({ n: +b.dataset.n, b, ms: (clock - askedAt) * 1000 }); };
+let askedAt = 0; const ask = hi => { if ((keys.firstChild?.textContent === '11') !== hi || !keys.children.length) tiles(hi); keys.classList.remove('wait'); keys.querySelectorAll('.on,.yes,.no').forEach(b => b.className = ''); document.body.classList.add('asking'); askedAt = clock; const T = trip; return new Promise((ok, no) => { answer = ok; trip.quit = () => { answer = null; no(new Stop()); }; }).then(r => { if (T !== trip) throw new Stop(); return r; }); };
+const mark = (b, ok) => { b.className = ok ? 'yes' : 'no'; };
+
+// ---------- one crossing ----------
+const seatsOf = (n, k) => W.boats[n].seats[k], herdIn = async (list, d) => { for (const [i, p] of list.entries()) { hopTo(p, spot(i, list.length), null, d, .5).then(() => S.hop(0)).catch(() => {}); await wait(.07); } await wait(d); };
+async function setScene(f, sup, A, B) {
+  clear(); W.boats.forEach(b => b.dx = -17); W.mist.to = sup === 2 ? 1 : 0; if (sup === 2) W.mist.v = Math.max(W.mist.v, .5);
+  const on = f.kind === 'sub' ? f.b : f.a; for (let i = 0; i < on; i++) riders[0].push(folk(A, seatsOf(0, i), W.boats[0]));
+  if (f.kind === 'sub') { W.boats[0].setCushions([...Array(10).keys()]); W.boats[1].setCushions([...Array(f.a - 10).keys()]); }
+  if (f.kind === 'add' || f.kind === 'teen') for (let i = 0; i < f.b; i++) queue.push(folk(B, spot(i, f.b)));
+  if (sup === 2) for (const p of W.folk) p.hidden = true;
+  else queue.forEach((p, i) => { const to = p.pos.clone(); p.pos.x += 9 + i * .25; move(.95 + i * .05, k => { p.pos.x = to.x + (9 + i * .25) * (1 - ease(k)); p.pos.y = jy + Math.abs(Math.sin(k * 15 + i)) * .16 * (1 - k * .9); p.yaw = -.7 * (1 - k); }).then(() => p.pos.copy(to)).catch(() => {}); });
+  document.body.classList.add('sum'); await sail(-17, 0, calm ? .6 : 1.25);
+}
+const lift = () => { W.mist.to = 0; for (const p of W.folk) p.hidden = false; };
+/** Newcomers run in along the jetty and take the booked seats. */
+async function arrive(kind, n, boat, from, quick) { const L0 = []; for (let i = 0; i < n; i++) { const p = folk(kind, new V3(P ? 5 : 8.5, jy, 2.5)); riders[boat].push(p); L0.push((async () => { const x = seatsOf(boat, from + i).x + W.boats[boat].home.x; await move(quick ? .4 : .55, k => { p.pos.x = (P ? 5 : 8.5) + (x - (P ? 5 : 8.5)) * k; p.pos.y = jy + Math.abs(Math.sin(k * 11)) * .22; p.yaw = -.9 * (1 - k); }); await hopTo(p, seatsOf(boat, from + i), W.boats[boat], .5, 1.1); S.hop(i); })()); await wait(quick ? .12 : .2); } await Promise.all(L0); }
+async function board(n, boat, from, quick) { const go = queue.splice(0, n), J = []; for (const [i, p] of go.entries()) { riders[boat].push(p); J.push(hopTo(p, seatsOf(boat, from + i), W.boats[boat], .56, 1.15).then(() => S.hop(i))); await wait(quick ? .11 : .24); } await Promise.all(J); if (queue.length) await Promise.all(queue.map((p, i) => hopTo(p, spot(i, queue.length), null, .34, .22))); }
+async function act(f, st, B, quick) {
+  if (st.ask === 'fill') { if (f.kind === 'bond') await arrive(B, st.ans, 0, f.a, quick); else await board(st.ans, 0, f.a, quick); await full(quick); }
+  else if (st.ask === 'first') { await arrive(B, st.ans, 0, f.b, quick); await full(quick); }
+  else if (st.ask === 'left') { await board(queue.length, 1, 0, quick); overBoat(1, st.ans); }
+  else if (st.ask === 'second') { await arrive(B, st.ans, 1, 0, quick); overBoat(1, st.ans); }
+  else if (st.ask === 'all' && queue.length) { await board(queue.length, 1, 0, quick); overBoat(0, 10); overBoat(1, f.b); }
+}
+async function full(quick) { overBoat(0, 10); S.horn(.42); steam(2); dip(W.boats[0], .04); riders[0].forEach((p, i) => setTimeout(() => jump(p, .13).catch(() => {}), i * 25)); await wait(quick ? .35 : .7); }
+async function count(things, from = 1) { for (const [i, at] of things.entries()) { tag(from + i, at, 'n'); S.hop(i); S.say('n' + (from + i)); if (at.pos) jump(at, .16).catch(() => {}); await wait(.62); } await wait(.35); }
+const emptySeats = (b, from, to) => Array.from({ length: to - from }, (_, i) => { const s = seatsOf(b, from + i); return () => s.clone().add(W.boats[b].g.position).add(new V3(0, -.75, 0)); });
+async function showWhy(f, st, n, last) { // a wrong answer is acted out, so she can see what is wrong with it
+  untag(); S.soft(); await wait(.25);
+  if (st.ask === 'fill' && f.kind === 'add' && !last) { const have = f.a, go = queue.slice(0, Math.min(n, queue.length)), sit = go.slice(0, 10 - have), stand = go.slice(10 - have), J = []; for (const [i, p] of sit.entries()) { J.push(hopTo(p, seatsOf(0, have + i), W.boats[0], .5, 1).then(() => S.hop(i))); await wait(.12); } await Promise.all(J);
+    if (n < st.ans) { talk(['short' + (st.ans - n)]); await count2(emptySeats(0, have + n, 10)); } else { talk(['over' + Math.min(9, n - st.ans)]); await Promise.all(stand.map((p, i) => wait(i * .08).then(() => jump(p, .3)).then(() => jump(p, .3)))); await wait(.9); }
+    untag(); await Promise.all(sit.map((p, i) => wait(i * .05).then(() => hopTo(p, spot(i, queue.length), null, .5, .9)))); }
+  else { S.say('count'); await wait(1.1); const nb = riders[1];
+    if (st.ask === 'fill' || st.ask === 'first') await count(emptySeats(0, f.kind === 'sub' ? f.b : f.a, 10));
+    else if (st.ask === 'left') await count(queue); else if (st.ask === 'second') await count(emptySeats(1, 0, st.ans));
+    else if (st.ask === 'all') { if (queue.length) await board(queue.length, 1, 0, true); overBoat(0, 10); S.say('n10'); await wait(.8); await count(riders[1], 11); }
+    else if (st.ask === 'come') await count([...riders[0].slice(f.b), ...nb]); }
+}
+const count2 = async t => { for (const at of t) { tag('', at, 'gap'); await wait(.16); } await wait(1.3); };
+async function walk(f, B, score) { // the make-ten method, one small question at a time
+  let ok = true, ms = 0, given = f.ans;
+  for (const st of L.steps(f)) { if (st.ask !== 'all' && st.ask !== 'come') eq(f); prompt(SAY[st.ask], st.ask); sum.dataset.step = st.ask;
+    for (let go = 0; go < 3; go++) { const r = await ask(st.ans > 10); if (!go) ms += r.ms; const right = r.n === st.ans; mark(r.b, right); if (right) { S.chime(); if (st.ask !== 'all' && st.ask !== 'come') untag(); await act(f, st, B); break; }
+      if (ok) given = r.n; ok = false; await showWhy(f, st, r.n, go > 0); if (st.ask !== 'all' && st.ask !== 'come') untag(); prompt(go ? `It is ${st.ans}. Tap ${st.ans}.` : SAY[st.ask], ...(go ? ['n' + st.ans] : ['again', st.ask])); if (go === 1) keys.querySelector(`[data-n="${st.ans}"]`)?.classList.add('show'); } }
+  return { ok, ms, n: given };
+}
+async function crossing(item, i) {
+  const f = L.FACTS[item.key], sup = L.supportFor(kid(), item), fr = L.friends(kid()), A = pick(fr), B = pick(fr.filter(k => k !== A)); dots(i); eq(f); delete sum.dataset.step; askEl.textContent = ''; keys.innerHTML = ''; document.body.classList.remove('asking'); trip.sup = sup;
+  await setScene(f, sup, A, B); let r;
+  if (sup === 0) { askEl.textContent = f.kind === 'sub' ? `${f.a} seats are booked. ${f.b} are on board.` : `${f.a} on the boat, ${f.b} waiting.`; await Promise.race([S.say('q' + f.key), wait(3.2)]); await wait(.15); r = await walk(f, B); }
+  else {
+    const last = L.steps(f).at(-1); if (sup === 2) prompt('Misty! Work it out in your head.', ...(trip.mist ? [] : ['mist']), 'm' + f.key); else prompt(SAY[last.ask], 'q' + f.key, last.ask); let open = true, lifted = false; if (sup === 2) { trip.mist = true; // still thinking? the mist clears by itself, and it counts as a sum done with the boats in view
+      wait(L.LIFT).then(() => { if (open) { lifted = true; lift(); prompt(`The mist is lifting. ${SAY[last.ask]}`, last.ask); } }).catch(() => {}); }
+    const a = await ask(f.ans > 10); open = false; r = { lifted, ok: a.n === f.ans, ms: a.ms, n: a.n }; mark(a.b, r.ok); lift();
+    if (r.ok) { S.chime(); eq(f, f.ans); askEl.textContent = 'Yes! Watch.'; await wait(sup === 2 ? .55 : .15); for (const st of L.steps(f)) await act(f, st, B, true); }
+    else { S.soft(); askEl.textContent = 'Let’s work it out together.'; await wait(1); await walk(f, B); }
+  }
+  if (sup === 2 && (!r.ok || r.lifted)) for (const x of trip.plan) x.mist = false; // no more mist this trip
+  const ch = L.record(kid(), item, r.lifted ? 1 : sup, r.ok, r.ms, r.n); store(); trip.res[i] = r.ok ? 2 : 1; trip.lamps += ch.lamp; trip.hung += ch.hung; dots(i);
+  untag(); eq(f, f.ans); askEl.textContent = f.kind === 'bond' ? `${f.a} and ${f.ans} make 10.` : f.kind === 'sub' ? `${f.b} and ${f.ans} make ${f.a}, so ${f.a} − ${f.b} = ${f.ans}.` : f.kind === 'add' ? `Fill the ten: 10 and ${f.ans - 10} make ${f.ans}.` : `10 and ${f.b} make ${f.ans}.`; overBoat(0, 10); if (riders[1].length) overBoat(1, riders[1].length);
+  document.body.classList.remove('asking'); await Promise.race([S.say('r' + f.key).then(() => wait(.25)), wait(3.4)]); await wait(.35);
+  if (ch.lamp) { S.lamp(); showLamps(); S.say('lamp'); await wait(1.7); }
+  untag(); S.horn(.8); steam(4); [...riders[0], ...riders[1]].forEach((p, k) => setTimeout(() => jump(p, .16).catch(() => {}), k * 40)); await wait(.3); await sail(0, 21, calm ? .7 : 1.5);
+}
+const dots = i => $('dots').innerHTML = trip.plan.map((_, k) => `<li class="${trip.res[k] === 2 ? 'yes' : trip.res[k] ? 'help' : k === i ? 'now' : ''}"></li>`).join('');
+const showLamps = () => { const n = kid() ? L.lamps(kid()) : 0; for (let i = 0; i < W.NB; i++) W.setLit(i, n > i ? 1 + Math.floor((n - 1 - i) / W.NB) : 0); };
+
+// ---------- screens ----------
+const show = s => { document.body.dataset.at = s; for (const p of document.querySelectorAll('.panel')) p.inert = p.id !== s; };
+async function sailOff() {
+  if (!kid()) return who(); trip?.quit?.(); const me = trip = { res: [], lamps: 0, hung: 0, plan: L.planTrip(kid()), from: kid().level }; show('play'); W.mist.to = 0; clear(); W.boats.forEach(b => b.dx = -17); S.loadVoice();
+  try { for (let i = 0; i < me.plan.length; i++) await crossing(me.plan[i], i); if (trip !== me) return; me.fin = L.finishTrip(kid()); store(); finish(me); } catch (e) { if (!(e instanceof Stop)) throw e; }
+}
+const nn = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`;
+function finish(t) {
+  trip = null; W.mist.to = 0; party(); const n = t.res.filter(x => x === 2).length, k = kid(); S.chime(); S.horn(1); $('endH').textContent = t.fin.passed ? 'Crossing complete!' : 'Everyone is across!';
+  const names = { rabbit: 'Rabbit', fox: 'Fox', bear: 'Bear', penguin: 'Penguin', duck: 'Duckling', panda: 'Panda', cat: 'Kitten', koala: 'Koala' }, li = [`${n} of ${t.plan.length} right first time.`];
+  if (t.lamps) li.push(`${nn(t.lamps, 'harbour lamp')} lit, because you remembered from another day.`); if (t.hung) li.push(`${nn(t.hung, 'new sum')} learnt. Remember ${t.hung === 1 ? 'it' : 'them'} another day to light ${t.hung === 1 ? 'a lamp' : 'the lamps'}.`);
+  if (t.fin.passed) li.push(t.from < L.LEVELS.length - 1 ? `Next crossing: ${L.LEVELS[k.level].name}.` : 'You have finished every crossing!'); if (t.fin.friend) li.push(`${names[t.fin.friend]} wants to sail with you now!`);
+  $('endL').innerHTML = li.map(x => `<li>${x}</li>`).join(''); show('end'); talk(['end', ...(t.fin.friend ? ['friend'] : t.fin.passed ? ['next'] : [])]);
+}
+let partyId = 0; function party() { // everyone together at the harbour, for the title and the end of a trip
+  clear(); const f = kid() ? L.friends(kid()) : L.FRIENDS.slice(0, 5), id = ++partyId; W.boats.forEach(b => b.dx = 0); for (let i = 0; i < 10; i++) folk(f[(i + (i / 5 | 0) * 2) % f.length], seatsOf(0, i), W.boats[0]); for (let i = 0; i < 6; i++) folk(f[(i * 2) % f.length], seatsOf(1, [0, 1, 2, 3, 5, 7][i]), W.boats[1]); const q = P ? 5 : 6; for (let i = 0; i < q; i++) queue.push(folk(f[(i + 1) % f.length], P ? spot(i, q) : new V3(-1.5 + i * 1.05, jy, 2.6 + (i % 2) * .45)));
+  (async () => { try { while (id === partyId && !trip) { await wait(rnd(.5, 1.3)); if (id !== partyId || trip) return; const p = pick([...W.folk]); if (p) await jump(p, .22); } } catch {} })(); showLamps(); }
+function home() { trip?.quit?.(); trip = null; answer = null; talkId++; S.hush(); W.mist.to = 0; party(); document.body.classList.remove('asking', 'sum'); const k = kid(); $('whoB').textContent = C.guest() ? 'Log in' : k ? k.name : 'Who’s playing?'; $('whoB').hidden = C.guest() && !C.server; $('goB').textContent = 'All aboard!'; $('nextL').textContent = k ? L.LEVELS[k.level].name : ''; $('lampL').textContent = k && L.lamps(k) ? `${nn(L.lamps(k), 'harbour lamp')} lit` : ''; show('title'); }
+function board2() { const k = kid(); if (!k) return who(); $('rows').innerHTML = L.LEVELS.map((l, i) => { const lv = k.lv[i], open = i <= k.open, st = lv?.done ? 'Crossed' : i === k.level ? 'Sailing now' : open ? 'Ready' : 'Opens later'; return `<li><button data-i="${i}" ${open ? '' : 'disabled'} class="${i === k.level ? 'now' : lv?.done ? 'done' : ''}"><span>${l.name}<small>${l.about}</small></span><u><s style="width:${Math.round(L.progress(k, i) * 100)}%"></s></u><strong>${st}</strong></button></li>`; }).join(''); show('board'); }
+$('rows').onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return; S.tap(); kid().level = +b.dataset.i; store(); sailOff(); };
+function who() { if (C.guest()) { if (!C.server) return home(); C.openLogin(); return show('login'); } const n = Object.keys(all.kids); $('names').innerHTML = ''; for (const id of n) { const b = document.createElement('button'); b.textContent = all.kids[id].name; b.className = id === all.who ? 'now' : ''; b.onclick = () => { all.who = id; store(); S.tap(); home(); }; $('names').append(b); } $('newN').value = ''; show('who'); }
+$('newF').onsubmit = e => { e.preventDefault(); const n = $('newN').value.trim().slice(0, 16); if (!n) return $('newN').focus(); const id = 'k' + Date.now().toString(36); all.kids[id] = L.fresh(n); all.who = id; store(); document.activeElement?.blur(); home(); };
+// the grown-ups' page opens with a press and hold, so small fingers don't wander in
+{ let h; const b = $('grownB'), go = () => { b.classList.add('hold'); h = setTimeout(() => { b.classList.remove('hold'); grown(); }, 1100); }, no = () => { clearTimeout(h); b.classList.remove('hold'); }; b.addEventListener('pointerdown', go); for (const x of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(x, no); b.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.repeat) grown(); }); b.addEventListener('contextmenu', e => e.preventDefault()); }
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+function grown() {
+  const k = kid(); if (!k) return who(); const ST = { known: 'Remembered on a later day', today: 'Right in the mist', slow: 'Right but slow', learning: 'Learning', shaky: 'Shaky', new: 'Not met yet' }, cell = key => L.FACTS[key] ? `<td class="${L.status(k, key)}" title="${ST[L.status(k, key)]}">${L.FACTS[key].ans}</td>` : '<td></td>';
+  const grid = (cap, rows, cols, key, corner) => `<figure><figcaption>${cap}</figcaption><table><tr><th>${corner}</th>${cols.map(c => `<th>${c}</th>`).join('')}</tr>${rows.map(r => `<tr><th>${r}</th>${cols.map(c => cell(key(r, c))).join('')}</tr>`).join('')}</table></figure>`, r = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  const days = {}; for (const l of k.log) { const d = new Date(l[0]).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }), x = days[d] ??= [0, 0, 0, 0]; x[0]++; x[1] += l[3]; if (l[2] === 2) { x[2]++; x[3] += l[3]; } }
+  const D = Object.entries(days).slice(-7).reverse(), pc = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
+  $('gBody').innerHTML = `<h2>${C.guest() ? 'This visit’s sums' : esc(k.name) + '’s sums'}</h2><dl>${L.advice(k).map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl>
+  <ul class="key">${Object.entries(ST).map(([c, t]) => `<li><i class="${c}"></i>${t}</li>`).join('')}</ul><div class="grids">${grid('Adding past ten', r(4, 9), r(2, 9), (a, b) => `${a}+${b}`, '+')}${grid('Taking away through ten', r(11, 18), r(4, 9), (a, b) => `${a}-${b}`, '−')}${grid('Pairs that make 10', ['?'], r(1, 9), (a, b) => `${b}+?`, '')}${grid('Ten and some more', [10], r(1, 9), (a, b) => `10+${b}`, '+')}</div>
+  <h3>Last days</h3>${D.length ? `<table class="days"><tr><th>Day</th><th>Sums</th><th>Right first time</th><th>In her head</th></tr>${D.map(([d, x]) => `<tr><td>${d}</td><td>${x[0]}</td><td>${pc(x[1], x[0])}</td><td>${pc(x[3], x[2])}</td></tr>`).join('')}</table>` : '<p>No trips yet.</p>'}
+  <h3>How it teaches</h3><p>Each ferry is a ten-frame. For 8 + 5 she fills the first boat with 2, then 3 sail in the second, so she sees 10 and 3. For 13 − 5, 13 seats are booked and 5 are taken, so she counts up through ten to find how many are still to come.</p><p>Help fades in three stages: small steps, then the whole answer with the boats in view, then in her head with mist over the boats. Mist has to be earned. A sum is only misty once she has got it right twice with the boats in view. The first trip has none, the next two have one misty sum at most, and it never goes above three in a trip of eight. If she is still thinking after 14 seconds the mist lifts to show the boats, and a miss ends the mist for that trip. Sums she knows return after 1, 3, 7, 16 and 35 days. One or two trips a day is plenty.</p>
+  <h3>Open a crossing</h3><p>Use this if she already knows the earlier ones.</p><div class="open">${L.LEVELS.map((l, i) => `<button data-open="${i}" ${i <= k.open ? 'disabled' : ''}>${l.name}</button>`).join('')}</div>
+  <h3>Settings</h3><div class="open"><button id="muteB">${all.mute ? 'Turn sound on' : 'Turn sound off'}</button><button id="delB">${C.guest() ? 'Start again' : 'Remove ' + esc(k.name)}</button>${C.logout && !C.guest() ? '<button id="outB">Log out on this device</button>' : ''}</div><p class="small">${C.note(canSave)} No sound on an iPad? Check it isn’t on silent.</p>`; $('gBody').scrollTop = 0; show('grown');
+}
+$('gBody').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.open) { const k = kid(); k.open = Math.max(k.open, +b.dataset.open); k.level = +b.dataset.open; store(); grown(); } if (b.id === 'muteB') { all.mute = !all.mute; S.mute(all.mute); store(); grown(); } if (b.id === 'outB') { b.disabled = true; b.textContent = 'Logging out…'; C.logout(); } if (b.id === 'delB') { if (b.dataset.sure) { delete all.kids[all.who]; (all.gone ??= {})[all.who] = 1; all.who = Object.keys(all.kids)[0] || null; if (C.guest()) { all.kids = { guest: L.fresh('Guest') }; all.who = 'guest'; all.gone = {}; } store(); home(); } else { b.dataset.sure = 1; b.textContent = 'Tap again to remove for good'; } } };
+for (const b of document.querySelectorAll('[data-go]')) b.addEventListener('click', () => { S.tap(); ({ sail: sailOff, home, board: board2, who })[b.dataset.go](); });
+$('sayB').onclick = () => talk(sayAgain); for (const x of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(x, S.wake, { passive: true, capture: true });
+for (const x of ['gesturestart', 'dblclick']) document.addEventListener(x, e => e.preventDefault()); document.addEventListener('touchmove', e => { if (!e.target.closest?.('.scroll')) e.preventDefault(); }, { passive: false });
+
+// ---------- start ----------
+let quality = +Q.get('q') || 1, slow = 0, seen = 0, lastT = 0; const bar = $('bar');
+const start = async d => {
+  if (!canSave && d?.all) all = d.all; S.mute(all.mute);
+  try { W = await makeWorld($('view'), k => bar.style.width = k * 100 + '%'); } catch (e) { console.warn(e); $('loadT').textContent = 'The harbour could not be drawn here. Close other tabs and open Ferry again.'; return; }
+  V3 = W.V3; layout(); addEventListener('resize', () => { clearTimeout(start.t); start.t = setTimeout(layout, 120); }); home(); if (Q.has('hold')) { window.game = { W, step: (n, dt = 1 / 60) => { for (let i = 0; i < n; i++) { clock += dt; step(dt); } }, draw: (dt = 1 / 60) => { W.frame(dt); tags.forEach(put); }, L, kid, all, sailOff, home, get trip() { return trip; }, get asking() { return !!answer; } }; window.ready = true; return; }
+  const loop = t => { requestAnimationFrame(loop); const raw = (t - lastT) / 1000 || .016, dt = Math.min(.05, raw); lastT = t; if (document.hidden) return; clock += Math.min(raw, .25); step(dt); W.frame(dt); tags.forEach(put);
+    // drop a little sharpness if this iPad is falling behind; never below 60%
+    if (raw < .2) { seen++; if (raw > .024) slow++; if (seen > 150) { if (slow / seen > .35 && quality > .6) { quality = Math.max(.6, quality - .14); layout(); if (quality < .75) W.thin(); } seen = slow = 0; } } };
+  requestAnimationFrame(loop); setTimeout(() => { document.body.classList.add('up'); window.ready = true; S.loadVoice(); }, 60);
+};
+C.join(() => all, newer, () => { keep(); if (W) all.who || C.guest() ? home() : who(); });
+const hot = self.claude?.hot; hot?.ready ? hot.ready(start) : start(hot?.data ?? {});
