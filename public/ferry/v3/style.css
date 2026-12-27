@@ -3,7 +3,7 @@
 @font-face{font-family:Signwriter;src:url(./font/alfa-slab-one-latin-400-normal.woff2) format("woff2");font-display:swap}
 :root{--teal:#0d4a54;--deep:#08323a;--cream:#fdf4df;--red:#c8372a;--brass:#e0a93b;--ink:#12313a;--leaf:#2f7d4f;--s:min(1vw,1.35vh);--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);color-scheme:light}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#8fa6b5;position:fixed;inset:0;width:100%}
+html,body{height:100%;overflow:hidden;overscroll-behavior:none;background:#8fa6b5;position:fixed;inset:0;width:100%}body{overflow:clip}
 body{font:400 18px/1.4 Andika,"Trebuchet MS",sans-serif;color:var(--ink);-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none}
 button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
 button:focus-visible,input:focus-visible{outline:4px solid var(--brass);outline-offset:3px}
@@ -40,6 +40,13 @@ button:focus-visible,input:focus-visible{outline:4px solid var(--brass);outline-
 #labels .boat{font-size:clamp(34px,calc(var(--s)*5.6),72px)}
 #labels .gap::after{content:"";width:1.75em;height:1.05em;border-radius:50%;border:5px solid #ffd257;box-shadow:0 0 16px 4px #ffc94a,inset 0 0 12px #ffc94a;translate:-50% -10%;animation:pulse .7s infinite alternate}@keyframes pulse{to{scale:1.14}}
 #labels .gone{opacity:0}
+body.one #labels .n{font-size:clamp(46px,9vmin,84px)}
+/* three big tiles for little hands */
+#keys.few{display:flex;justify-content:center;gap:clamp(14px,3vw,34px)}#keys.few button{flex:0 1 auto;width:clamp(92px,17vmin,150px);height:clamp(104px,19vmin,166px);max-width:none;min-height:0;aspect-ratio:auto;margin:0!important;font-size:clamp(50px,10vmin,86px);line-height:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.12em}
+#keys.few span{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:4px;width:66px;min-height:24px}#keys.few i{width:10px;height:10px;border-radius:50%;background:#c9463a}#keys button:disabled{opacity:.35}
+#sum span{font-size:.62em;font-weight:700}.one #sign{max-width:calc(100vw - 16px)}@media(max-aspect-ratio:1/1){.one #sum{font-size:min(9vw,68px);padding-inline:.5em}.one #ask{font-size:min(4.3vw,28px);padding-inline:.5em}}
+#crew{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:6px;border-radius:22px;background:#08323a99}#crew:empty{display:none}#crew button{min-height:56px;padding:5px 20px 8px;border-radius:16px;font-size:23px;line-height:1.1;font-weight:700;color:#fff}#crew small,#names small{display:block;font-size:14px;font-weight:400;opacity:.9}#crew .now{background:var(--cream);color:var(--teal);box-shadow:0 4px 0 #a98a55}
+#newF fieldset{border:0;padding:0;margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%}#newF legend{text-align:center;padding:0 0 8px;width:100%}#newF fieldset label{position:relative;display:block;cursor:pointer}#newF fieldset input{position:absolute;opacity:0;inset:0}#newF fieldset span{display:block;height:100%;padding:10px 14px 12px;border-radius:14px;background:#ffffff1c;font-size:16px;line-height:1.3;border:3px solid #fff0}#newF fieldset b{display:block;font-size:20px}#newF :checked+span{background:var(--cream);color:var(--ink);border-color:#ffd777}#newF :focus-visible+span{outline:3px solid #fff}
 /* panels */
 .panel{position:absolute;opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s,translate .5s cubic-bezier(.3,1.2,.5,1);translate:0 24px}
 [data-at=title] #title,[data-at=end] #end,[data-at=board] #board,[data-at=who] #who,[data-at=login] #login,[data-at=grown] #grown{opacity:1;visibility:visible;translate:0 0}

@@ -6,10 +6,10 @@ const HOME = 'ferry-home-v1', VISIT = 'ferry-visit-v1', AT = (document.querySele
 let token = null, revs = {}, sent = {}, get, news, forced, busy = false, again = false, joined = false, online = false;
 const pack = k => JSON.stringify({ ...k, log: k.log.slice(-1500) }), good = id => /^k[a-z0-9]{1,23}$/.test(id);
 export const server = !!AT, guest = () => !token;
-const visitor = () => ({ who: 'guest', kids: { guest: fresh('Guest') }, gone: {} });
+const visitor = () => ({ who: 'guest', kids: { guest: fresh('Guest'), little: fresh('Guest', 'more') }, gone: {} }); // one for each game
 export function read() {
   if (AT) try { const h = JSON.parse(localStorage.getItem(HOME)); if (h?.token) { token = h.token; revs = h.revs || {}; return h.all; } } catch {}
-  let v; try { v = JSON.parse(sessionStorage.getItem(VISIT)); } catch {} return v?.kids?.guest ? v : visitor();
+  let v; try { v = JSON.parse(sessionStorage.getItem(VISIT)); } catch {} return v?.kids?.guest && v.kids.little ? v : visitor();
 }
 export function write(all) { if (token) localStorage.setItem(HOME, JSON.stringify({ token, revs, all })); else sessionStorage.setItem(VISIT, JSON.stringify(all)); }
 export const note = ok => token ? (online ? 'You are logged in. Progress is saved to your own server, and is there on any device where you log in.' : 'You are logged in, but the server can’t be reached. Progress is safe on this device and will be sent when it can be.') : `You are playing as a guest. Nothing is sent anywhere, and these sums are forgotten when you close the page.${ok ? '' : ' This browser is not letting the game save at all.'}`;

@@ -31,7 +31,7 @@ export const LIFT = 14; // seconds before the mist clears by itself
 const SPOTS = [[], [4], [3, 5], [2, 4, 6]];
 export const TRIP = 8, GAPS = [1, 3, 7, 16, 35], QUICK = 5000;
 export const today = (d = new Date()) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
-export const fresh = name => ({ v: 1, name, level: 0, open: 0, lv: {}, facts: {}, log: [], trips: 0 });
+export const fresh = (name, mode) => ({ v: 1, name, ...(mode && { mode }), level: 0, open: 0, lv: {}, facts: {}, log: [], trips: 0 });
 const lvOf = (s, i) => s.lv[i] ??= { sup: i < 2 ? 1 : 0, streak: 0, slip: 0, mist: [] }, factOf = (s, k) => s.facts[k] ??= { box: 0, due: 0, lamp: 0, seen: 0, miss: 0, last: 0 };
 const shuffle = (a, r) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
