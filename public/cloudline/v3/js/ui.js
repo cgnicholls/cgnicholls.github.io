@@ -22,9 +22,10 @@ export class UI {
   ready() { this.stage.classList.add('live'); }
   show(view, o = {}) {
     this.view = view; this.since = performance.now(); this.stage.dataset.view = view; this.spot = null;
-    if (view === 'title') $('#best').textContent = [o.best && `Best run ${nf.format(o.best)} m`, o.kids && `Kids’ best ${nf.format(o.kids)} m`].filter(Boolean).join(' · '); else if (view === 'over') this.over(o); else if (view === 'options' || view === 'pause') { const t = this.on.rate ? this.on.rate() : ''; for (const p of document.querySelectorAll('.rate')) { p.textContent = t; p.hidden = !t; } }
+    if (view === 'title') $('#best').textContent = [o.best && `Best run ${nf.format(o.best)} m`, o.kids && `Kids’ best ${nf.format(o.kids)} m`].filter(Boolean).join(' · '); else if (view === 'over') this.over(o); else if (view === 'options' || view === 'pause') { this.status(); setTimeout(() => { if (this.view === view) this.status(); }, 1200); }
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   }
+  status() { const t = this.on.rate ? this.on.rate() : ''; for (const p of document.querySelectorAll('.rate')) { p.textContent = t; p.hidden = !t; } }
   fail(msg, again) { this.show('fail'); $('#oops').textContent = msg; $('.fail .row').hidden = !again; $('.fail .row').style.display = again ? '' : 'none'; }
   coins(n, quiet) { if (n === this.n) return; this.n = n; $('#coins').textContent = nf.format(n); this.spot = this.spot && String(n).length === this.len ? this.spot : null; this.len = String(n).length; if (quiet) return; const c = $('.count'); c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }
   hearts(n, what) { const h = $('.hearts'); if (!what) { h.hidden = !n; } [...h.children].forEach((e, i) => { e.className = i < n ? (what === 'won' && i === n - 1 ? 'now' : '') : 'gone'; if (what === 'lost' && i === n) e.className = 'gone now'; }); }
