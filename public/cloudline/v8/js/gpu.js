@@ -11,4 +11,5 @@ export function thrifty(gl) {
   const first = gl.getExtension('WEBGL_provoking_vertex'); if (first) first.provokingVertexWEBGL(first.FIRST_VERTEX_CONVENTION_WEBGL); return first ? 'flat' : '';
 }
 // told that part of a picture will not be looked at again, a phone's chip need not write it out to memory
-export const forget = (gl, part) => gl.invalidateFramebuffer(gl.FRAMEBUFFER, [part]);
+// Browsers have had trouble with this before, so a device that may not cope is spared it: it saves a little time and changes nothing in the picture
+export const spare = { it: false }, forget = (gl, part) => { if (!spare.it) gl.invalidateFramebuffer(gl.FRAMEBUFFER, [part]); };
