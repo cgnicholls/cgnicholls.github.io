@@ -26,7 +26,11 @@ async function page(url) {
 async function file(request) {
   const copy = await kept(request.url);
   if (copy) return copy;
-  try { return await fetch(request); } catch (e) {
+  try {
+    const got = await fetch(request), at = request.url.match(/\/(v\d+)\/assets\/r\//); // riders, their hair and clothes are kept as they are first seen
+    if (got.ok && at) { const twin = got.clone(); caches.open('cloudline-' + at[1]).then(c => c.put(request.url, twin)).catch(() => { }); }
+    return got;
+  } catch (e) {
     // The picture setting was changed with no connection: the same surface in the other size will do.
     const twin = await kept(request.url.replace(/\/([st])(\d\d[an]\.jpg)$/, (_, size, rest) => (size === 's' ? '/t' : '/s') + rest));
     if (twin) return twin;

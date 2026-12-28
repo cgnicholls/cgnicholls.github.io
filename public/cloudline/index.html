@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <title>Cloudline</title>
 <!-- Unlisted on purpose: nothing else on the site links here, and search engines are asked to leave it out.
-     The game's own files are in v11/. To release a change, give that folder the next number and change every
-     "v11" in this page to match, so that no browser ever mixes old files with new ones. -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-NESO9lLJrUvcD4D5RcrQf/yueYw6ALp9MQGAZPLmYGY='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data:; font-src 'self' data:; connect-src 'self' https://game-saves-production.up.railway.app; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">
+     The game's own files are in v12/. To release a change, give that folder the next number and change every
+     "v12" in this page to match, so that no browser ever mixes old files with new ones. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-Ygc2NUDH0YA0Tv1CZFrTrxDn/AD+OsY9NAS96UfJI00='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' data:; font-src 'self' data:; connect-src 'self' https://game-saves-production.up.railway.app; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">
 <meta name="description" content="A unicorn gallops along rainbows above the clouds. Leap the logs, slide under the trees and gather flowers. Plays in the browser, with an easier mode for children.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="strict-origin-when-cross-origin">
@@ -31,8 +31,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="A white unicorn galloping along a rainbow, past floating islands of blossom trees at sunset">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="v11/css/fonts.css">
-<link rel="stylesheet" href="v11/css/game.css">
+<link rel="stylesheet" href="v12/css/fonts.css">
+<link rel="stylesheet" href="v12/css/game.css">
 <style>
 /* Opened from its home-screen icon, the game reaches the very edges. On iPhones 100% can fall short there; 100vh does not. */
 @media (display-mode: standalone), (display-mode: fullscreen) { html, body, #stage { height: 100vh; } }
@@ -46,22 +46,24 @@
   <div class="hud">
     <button class="icon" data-do="pause" aria-label="Pause"><svg viewBox="0 0 24 24"><filter id="soft" x="-1" y="-.5" width="3" height="2"><feGaussianBlur stdDeviation="2.1"/></filter><path d="M8 5v14M16 5v14" stroke="#000" opacity=".52" filter="url(#soft)" transform="translate(0 .9)"/><path d="M8 5v14M16 5v14"/></svg></button>
     <div class="hearts" hidden><i></i><i></i><i></i></div>
-    <div class="count" aria-live="off"><img src="v11/assets/hud_flower.svg" alt="Flowers" width="80" height="80"><b id="coins">0</b></div>
+    <div class="count" aria-live="off"><img src="v12/assets/hud_flower.svg" alt="Flowers" width="80" height="80"><b id="coins">0</b></div>
     <div class="far"><span id="far">0</span> m</div>
     <div class="sofar" aria-label="Stars in this run"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg><b id="sofar">0</b><svg class="star fly" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg></div>
   </div>
-  <button class="chip" data-do="riders" id="chip"><span class="purse"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg><b>0</b></span><span id="rider"></span></button>
+  <button class="chip" data-do="riders" id="chip"><span class="purse"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg><b>0</b></span><span class="lvl">Level <b>1</b></span><span id="rider"></span></button>
 
-  <div class="robe" aria-label="Dress up">
-    <div class="robetop"><button class="plain back" data-do="dressed" aria-label="Done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg><span>Done</span></button><span class="purse" role="status" aria-label="Stars"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg><b>0</b></span></div>
+  <div class="robe" aria-label="The stable">
+    <div class="robetop"><button class="plain back" data-do="dressed" aria-label="Done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12H5M11 5l-7 7 7 7"/></svg><span>Done</span></button><span class="lvl" aria-label="Level">Level <b>1</b></span><span class="purse" role="status" aria-label="Stars"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg><b>0</b></span></div>
     <div class="robepanel">
+      <div class="halves" role="tablist" aria-label="Who to look after"><button data-half="uni" role="tab">Unicorn</button><button data-half="rider" role="tab">Rider</button></div>
       <div class="tabs" role="tablist" aria-label="What to choose"></div>
-      <h2 id="kind" class="off">Coat</h2>
+      <h2 id="kind" class="off">Unicorns</h2>
       <div class="things"></div>
       <div class="deal"><div><p id="thing"></p><p id="togo"></p><div class="save" hidden><i></i></div></div>
         <button class="go kid" id="get"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg><b id="cost">0</b><span>Get it</span></button>
         <button class="go" id="earn" hidden>Play for stars</button></div>
-      <p class="rule" aria-label="How to win stars: 1 for every 20 metres, 1 for every 4 flowers, and 25 for a new best"><span><svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><path d="M3.5 25a12.5 12.5 0 0 1 25 0" stroke="#ff4f6e" stroke-width="4"/><path d="M7.5 25a8.5 8.5 0 0 1 17 0" stroke="#ffd23a" stroke-width="4"/><path d="M11.5 25a4.5 4.5 0 0 1 9 0" stroke="#46b8ff" stroke-width="4"/></svg>20 m = <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg></span><span><img class="ic" src="v11/assets/icon_flower.svg" alt="" width="64" height="64">4 = <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg></span><span><svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><path d="M9.5 8H5.200c0 5 2 8 6 8.600M22.500 8h4.300c0 5-2 8-6 8.600" stroke="#e39a1c" stroke-width="2.600"/><path d="M9 5h14v7.500c0 4.600-3 7.500-7 7.500s-7-2.900-7-7.500z" fill="#ffcf52" stroke="none"/><path d="M16 19v5M10.500 26.500h11" stroke="#ffcf52" stroke-width="4"/></svg>New best = <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg>25</span></p>
+      <p class="climb"><span class="bar"><i></i></span><b></b></p>
+      <p class="rule" aria-label="How to win stars: 1 for every 20 metres, 1 for every 4 flowers, and 25 for a new best"><span><svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><path d="M3.5 25a12.5 12.5 0 0 1 25 0" stroke="#ff4f6e" stroke-width="4"/><path d="M7.5 25a8.5 8.5 0 0 1 17 0" stroke="#ffd23a" stroke-width="4"/><path d="M11.5 25a4.5 4.5 0 0 1 9 0" stroke="#46b8ff" stroke-width="4"/></svg>20 m = <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg></span><span><img class="ic" src="v12/assets/icon_flower.svg" alt="" width="64" height="64">4 = <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg></span><span><svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><path d="M9.5 8H5.200c0 5 2 8 6 8.600M22.500 8h4.300c0 5-2 8-6 8.600" stroke="#e39a1c" stroke-width="2.600"/><path d="M9 5h14v7.500c0 4.600-3 7.500-7 7.500s-7-2.900-7-7.500z" fill="#ffcf52" stroke="none"/><path d="M16 19v5M10.500 26.500h11" stroke="#ffcf52" stroke-width="4"/></svg>New best = <svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg>25</span></p>
     </div>
   </div>
   <div class="hint" aria-live="polite"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 40V9M11 21 24 8l13 13"/></svg><span></span></div>
@@ -78,22 +80,22 @@
     </section>
 
     <section class="v title">
-      <div class="row"><button class="go" data-do="play">Play</button><button class="go kid" data-do="kids"><span class="trio" aria-hidden="true"><i></i><i></i><i></i></span>Kids’ mode</button><button class="go dress" data-do="dress"><span class="face" aria-hidden="true"></span>Dress up</button><button class="plain" data-do="options">Options</button></div>
+      <div class="row"><button class="go" data-do="play">Play</button><button class="go kid" data-do="kids"><span class="trio" aria-hidden="true"><i></i><i></i><i></i></span>Kids’ mode</button><button class="go dress" data-do="dress"><span class="shoe" aria-hidden="true"></span>Stable</button><button class="plain" data-do="options">Options</button></div>
       <p class="how"></p>
-      <p class="how win">Win a star every 20 m and for every 4 flowers, to spend on dressing up.</p>
+      <p class="how win">Win stars for clothes in the stable. Every run takes you nearer the next level, and each level brings a new unicorn or rider.</p>
       <p class="best" id="best"></p>
     </section>
 
     <section class="v riders" data-mode="out">
-      <h2 id="ridehead">Who’s riding?</h2>
+      <h2 id="ridehead">Who’s playing?</h2>
       <div id="names" class="names" data-for="list remove"></div>
-      <form id="log" class="ask" data-for="out"><p>The same family password as Ferry, Harbour Shop and The Harbour. Each child then keeps their own unicorn and stars, on any device.</p>
+      <form id="log" class="ask" data-for="out"><p>The same family password as Ferry, Harbour Shop and The Harbour. Each child then keeps their own stable, stars and level, on any device.</p>
         <input class="off" type="text" name="username" value="family" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>
         <div class="field"><input id="pw" type="password" name="password" autocomplete="current-password" aria-label="Family password" placeholder="Family password" enterkeyhint="go"><button class="go">Log in</button></div>
         <p id="logsay" role="status"></p></form>
-      <form id="new" class="ask" data-for="new"><div class="field"><input id="nick" type="text" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="The rider’s name" placeholder="Name" enterkeyhint="done"><button class="go">Ride</button></div></form>
+      <form id="new" class="ask" data-for="new"><div class="field"><input id="nick" type="text" maxlength="16" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="The player’s name" placeholder="Name" enterkeyhint="done"><button class="go">Start</button></div></form>
       <p id="sure" class="lead" data-for="sure bring"></p>
-      <div class="row foot"><button class="go kid" data-do="sure" data-for="sure">Remove</button><button class="go kid" data-do="bring" data-for="bring">Bring them</button><button class="plain" data-do="afresh" data-for="bring">Start afresh</button><button class="plain" data-do="list" data-for="new remove sure">Go back</button><button class="plain" data-do="riderback" data-for="out list">Close</button><button class="plain quiet" data-do="logout" data-for="list">Log out on this device</button><button class="plain quiet" data-do="remove" id="dropone">Remove a rider</button></div>
+      <div class="row foot"><button class="go kid" data-do="sure" data-for="sure">Remove</button><button class="go kid" data-do="bring" data-for="bring">Bring them</button><button class="plain" data-do="afresh" data-for="bring">Start afresh</button><button class="plain" data-do="list" data-for="new remove sure">Go back</button><button class="plain" data-do="riderback" data-for="out list">Close</button><button class="plain quiet" data-do="logout" data-for="list">Log out on this device</button><button class="plain quiet" data-do="remove" id="dropone">Remove a player</button></div>
       <p id="where" class="fine"></p><p id="lentsay" class="fine" data-for="list"></p>
     </section>
 
@@ -112,8 +114,9 @@
     <section class="v credits">
       <h2>Credits</h2>
       <div class="small" tabindex="0">
-        <p>Cloudline was built from these pieces, used with thanks. Everything else in it is original, including the unicorn, who was sculpted, groomed and set galloping in code, everything in her wardrobe, and the clouds, which were grown puff by puff and lit by tracing sunlight through them.</p>
+        <p>Cloudline was built from these pieces, used with thanks. Everything else in it is original, including the unicorns, who were sculpted, groomed and set galloping in code, everything in the wardrobe, and the clouds, which were grown puff by puff and lit by tracing sunlight through them.</p>
         <p>Morning and evening skies, bark and rock photographs: Poly Haven, CC0. Moss scan: ambientCG, CC0. The cherry trees, flowers, meadow, crystals and islands were all made for this game, as were the music and sounds.</p>
+        <p>The riders’ faces and hands began as the MakeHuman base body, CC0, and were reshaped, painted, combed and dressed for this game.</p>
         <p>Drawing library: three.js, MIT licence. Lettering: Bagel Fat One and Fredoka, SIL Open Font License. The full licence texts are in licences.txt, beside this page.</p>
       </div>
       <div class="row"><button class="go" data-do="back">Done</button></div>
@@ -125,12 +128,14 @@
       <p class="best" id="bestline"></p>
       <div class="earned" id="earned">
         <div class="way"><svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><path d="M3.5 25a12.5 12.5 0 0 1 25 0" stroke="#ff4f6e" stroke-width="4"/><path d="M7.5 25a8.5 8.5 0 0 1 17 0" stroke="#ffd23a" stroke-width="4"/><path d="M11.5 25a4.5 4.5 0 0 1 9 0" stroke="#46b8ff" stroke-width="4"/></svg><p><b id="wayof"></b><small>1 star every 20 m</small></p><span class="n"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg><b>0</b></span></div>
-        <div class="way"><img class="ic" src="v11/assets/icon_flower.svg" alt="" width="64" height="64"><p><b id="bunchof"></b><small>1 star every 4 flowers</small></p><span class="n"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg><b>0</b></span></div>
+        <div class="way"><img class="ic" src="v12/assets/icon_flower.svg" alt="" width="64" height="64"><p><b id="bunchof"></b><small>1 star every 4 flowers</small></p><span class="n"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg><b>0</b></span></div>
         <div class="way" hidden><svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><path d="M9.5 8H5.200c0 5 2 8 6 8.600M22.500 8h4.300c0 5-2 8-6 8.600" stroke="#e39a1c" stroke-width="2.600"/><path d="M9 5h14v7.500c0 4.600-3 7.500-7 7.500s-7-2.900-7-7.500z" fill="#ffcf52" stroke="none"/><path d="M16 19v5M10.500 26.500h11" stroke="#ffcf52" stroke-width="4"/></svg><p><b>New best</b><small>A bonus</small></p><span class="n"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg><b>0</b></span></div>
         <div class="way bag"><p><b>Stars won</b></p><span class="n"><svg class="star" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.9c.5 0 .9.3 1.1.7l2.5 5.3 5.8.8c1 .1 1.4 1.3.7 2l-4.2 4 1 5.8c.2 1-.8 1.700-1.700 1.300L12 19l-5.200 2.800c-.9.4-1.900-.3-1.700-1.300l1-5.800-4.200-4c-.7-.7-.3-1.900.7-2l5.800-.8 2.500-5.300c.2-.4.6-.7 1.100-.7z"/></svg><b id="won">0</b></span></div>
+        <div class="way lev" id="lev"><span class="badge"><small>Level</small><b id="levn">1</b></span><p><b id="levsay"></b><span class="bar"><i></i></span></p></div>
+        <button class="way come" id="come" data-do="meet" hidden></button>
       </div>
       <ol class="stops" id="stops" aria-label="Where this run went"></ol>
-      <div class="row"><button class="go" data-do="again">Run again</button><button class="go dress" data-do="dress"><span class="face" aria-hidden="true"></span>Dress up</button><button class="plain" data-do="quit">Title screen</button></div>
+      <div class="row"><button class="go" data-do="again">Run again</button><button class="go dress" data-do="dress"><span class="shoe" aria-hidden="true"></span>Stable</button><button class="plain" data-do="quit">Title screen</button></div>
     </section>
 
     <section class="v fail"><p class="lead" id="oops"></p><p class="tech" id="about" hidden></p><div class="row"><button class="go" data-do="reload">Reload</button></div></section>
@@ -139,10 +144,10 @@
 <script type="module">
 // Once the game has arrived, have a copy put aside on this device (by sw.js), so that it opens quickly next time and without a connection.
 // Nothing is asked for while someone is playing.
-const V = 'v11', HOME = new URL('./', location).href, stage = document.getElementById('stage');
+const V = 'v12', HOME = new URL('./', location).href, stage = document.getElementById('stage');
 const wait = ms => new Promise(done => setTimeout(done, ms));
 const idle = async () => { while (['load', 'play', 'fail'].includes(stage.dataset.view)) await wait(2000); };
-const used = () => [...new Set(['wear.json', 'ui_things.webp', 'ui_kinds.webp'].map(f => HOME + V + '/assets/' + f).concat(performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(HOME + V + '/'))))]; // the wardrobe too, opened yet or not
+const used = () => [...new Set(['wear.json', 'ui_things.webp', 'ui_kinds.webp', 'ui_who.webp', 'face_m.jpg'].map(f => HOME + V + '/assets/' + f).concat(performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(HOME + V + '/'))))]; // the wardrobe too, opened yet or not
 performance.setResourceTimingBufferSize(1000);
 addEventListener('beforeinstallprompt', e => e.preventDefault()); // no pop-up over the game; "Install" stays in the browser's menu
 
@@ -155,6 +160,6 @@ async function keep() {
 }
 if ('serviceWorker' in navigator && 'caches' in window) wait(2500).then(idle).then(keep).catch(() => { /* no room or not allowed: the game then needs a connection each time */ });
 </script>
-<script type="module" src="v11/js/main.js"></script>
+<script type="module" src="v12/js/main.js"></script>
 </body>
 </html>

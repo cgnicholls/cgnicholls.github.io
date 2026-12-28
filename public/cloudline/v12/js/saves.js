@@ -8,6 +8,7 @@ let home = null, guest = fresh(''), device = 'd0', sent = {}, busy = false, agai
 const token = () => home?.token;
 export const server = !!AT, inside = () => !!home, reached = () => online, who = () => home ? home.all.who : null, me = () => (home && home.all.kids[home.all.who]) || guest;
 const keep = () => home ? set(HOME, JSON.stringify(home)) : set(GUEST, JSON.stringify(guest));
+export const peek = () => { const h = read(HOME), r = h?.all?.kids?.[h.all.who] || read(GUEST); return r ? clean(r) : fresh(''); }; // who will be playing, before anything else has started
 export function start(onNews, old) {
   news = onNews; device = get(DEVICE); if (!/^[a-z0-9]{8}$/.test(device || '')) { device = Array.from(crypto.getRandomValues(new Uint8Array(8)), b => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join(''); set(DEVICE, device); }
   const g = read(GUEST); guest = g ? clean(g) : Object.assign(fresh(''), old); guest.name = ''; if (!AT) return;
@@ -24,11 +25,11 @@ export function pick(id) { if (!home) return; if (id && !home.all.kids[id]) { if
 export function add(name) { name = tidyName(name); if (!home || !name) return null; let n = Date.now(); while (home.all.kids['k' + n.toString(36)]) n++; const id = 'k' + n.toString(36); home.all.kids[id] = fresh(name); home.all.who = id; keep(); soon(); return id; }
 export function remove(id) { if (!home || !home.all.kids[id]) return; delete home.all.kids[id]; home.all.gone[id] = 1; if (home.all.who === id) home.all.who = null; keep(); soon(); }
 // stars and things from before anyone logged in, on this device: they can be brought along by a rider who is just starting
-export const spare = () => home && (Object.values(guest.got).some(n => n > 0) || guest.own.length > 0);
-export function bring() { if (!home?.all.kids[home.all.who]) return; const r = me(), g = guest; for (const [k, n] of Object.entries(g.got)) r.got[k] = (r.got[k] || 0) + n; r.own = [...new Set([...r.own, ...g.own])].sort(); r.wear = { ...g.wear, ...r.wear }; r.at = Date.now(); for (const k of ['best', 'bestKids', 'runs']) r[k] = Math.max(r[k], g[k]); guest = fresh(''); set(GUEST, JSON.stringify(guest)); keep(); soon(); }
+export const spare = () => home && (Object.values(guest.got).some(n => n > 0) || Object.values(guest.xp).some(n => n > 0) || guest.own.length > 0);
+export function bring() { if (!home?.all.kids[home.all.who]) return; const r = me(), g = guest; for (const [k, n] of Object.entries(g.got)) r.got[k] = (r.got[k] || 0) + n; for (const [k, n] of Object.entries(g.xp)) r.xp[k] = (r.xp[k] || 0) + n; r.own = [...new Set([...r.own, ...g.own])].sort(); r.wears = { ...g.wears, ...r.wears }; r.dress = { ...g.dress, ...r.dress }; r.uni ||= g.uni; r.rider ||= g.rider; r.seen = Math.max(r.seen, g.seen); r.at = Date.now(); for (const k of ['best', 'bestKids', 'runs']) r[k] = Math.max(r[k], g[k]); guest = fresh(''); set(GUEST, JSON.stringify(guest)); keep(); soon(); }
 // change something about whoever is riding
 export function change(fn) { const r = me(); fn(r); const ok = keep(); if (home) soon(); return ok; }
-export const earn = n => change(r => { r.got[device] = (r.got[device] || 0) + n; });
+export const earn = (n, way = 0) => change(r => { r.got[device] = (r.got[device] || 0) + n; if (way) r.xp[device] = (r.xp[device] || 0) + way; });
 // --- logging in and out ----------------------------------------------------------------------------------------------------------------
 export async function login(password) {
   try { const r = await ask('POST', '/login', { password }); if (!r.token) return r.code === 401 ? 'That isn’t the password. Try again.' : r.error || 'Logging in isn’t working just now. Try again later.'; home = blank(r.token); sent = {}; set(LEFT, null); keep(); await Promise.all([pull(), names()]); return ''; }

@@ -5,6 +5,12 @@ crystals, mountain and islands, the flowers she collects, the music and every
 sound were all made for this game.
 
 ------------------------------------------------------------------------
+The riders' bodies, faces and hands
+Made from the base mesh and shape targets of MakeHuman (https://www.makehumancommunity.org),
+which its authors have given to everybody under Creative Commons CC0 1.0. They were reshaped,
+painted, posed, combed and dressed for this game.
+
+------------------------------------------------------------------------
 Skies and surface photographs
 Poly Haven (polyhaven.com), CC0 1.0 public domain. No credit is required; it is
 given with thanks. Skies: kloofendal_48d_partly_cloudy_puresky,

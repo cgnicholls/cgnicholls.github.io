@@ -7,7 +7,7 @@ export const SLOTS = ['saddle', 'crown', 'neck'], COLS = 8; // each may use up t
 const VS = G.HEAD + SKIN + /* glsl */`
 in vec4 position, normal; in vec2 uv; in vec4 mat; in vec4 si; in vec4 sw; uniform vec3 uPal[${SLOTS.length * COLS}]; uniform mat4 viewMatrix, projectionMatrix; out vec3 vP, vN; out vec4 vC, vQ; FLAT out vec2 vM;
 void main(){ vec4 a,b,c; skin(si,sw,a,b,c); vec4 p=vec4(position.xyz*2.,1.); vP=vec3(dot(a,p),dot(b,p),dot(c,p))+uAt; vec3 n=normal.xyz; vN=vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n)); vC=vec4(uPal[int(mat.y+.5)],normal.w); vQ=vec4(uv*4.,position.w*.0625,0.); vM=mat.xz; gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.)); }`;
-const FS = G.HEAD + G.WORLD + G.SHADOW + G.FOG + G.BUMP + BOUNCE + /* glsl */`
+export const FS = G.HEAD + G.WORLD + G.SHADOW + G.FOG + G.BUMP + BOUNCE + /* glsl */`
 in vec3 vP, vN; in vec4 vC, vQ; FLAT in vec2 vM; uniform float uFlash; layout(location=0) out vec4 o;
 // what a mirror there would show: a bright sky with clouds in it, the land, and the rainbow underfoot
 vec3 seen(vec3 P,vec3 R,int t){ vec3 q=R*R; q*=q; q/=q.x+q.y+q.z; vec3 a=q.x*uAS[t]+q.y*(R.y>0.?uAU[t]*1.25:uAD[t]*.55)+q.z*(R.z<0.?uAF[t]:uAB[t]); float b=sin(R.x*5.3+R.z*3.1+1.)*sin(R.y*7.1-R.x*2.3+R.z*1.7); a*=.62+.78*smoothstep(-.25,.65,b); a*=mix(.50,1.,smoothstep(-.12,.10,R.y));
@@ -48,7 +48,7 @@ export class Wear {
   set visible(v) { this.seen = v; this.show(); }
   show(prime) { for (const o of this.objs) { o.visible = prime || (!!this.geos && this.seen !== false); o.geometry = this.geos ? this.geos[this.k || 0] : this.blank; } }
 }
-const hex = h => lin(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16));
+export const hex = h => lin(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16));
 // one shape out of many: each thing's own points, and the pearls, stones, flowers and bells set in place on it. q: the lighter make, for a run
 function join(kit, list, q) {
   const parts = []; let nv = 0, ni = 0; const add = (e, i, at) => { parts.push([e, i, at, nv, ni]); nv += e.v; ni += e.i; }; for (const [i, shape] of list) { const e = kit.items[shape + q]; add(e, i); for (const at of e.at || []) add(kit.bits[at[0] + q], i, at); }
