@@ -1,5 +1,5 @@
 // The words and buttons over the picture.
-import { NAMES, VEIL } from './config.js';
+import { VEIL } from './config.js';
 import { need, levelOf } from './outfit.js';
 import { pic, el as make } from './wardrobe.js';
 const $ = s => document.querySelector(s), nf = new Intl.NumberFormat('en-GB');
@@ -58,6 +58,6 @@ export class UI {
     const el = $('#dist'), t0 = performance.now(), T = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 850, up = () => { const k = Math.min(1, (performance.now() - t0) / T), e = 1 - (1 - k) ** 3; el.textContent = nf.format(Math.round(m * e)); if (k < 1 && this.view === 'over') requestAnimationFrame(up); }; up();
     // the stops this run passed, last few only when the screen is narrow
     const room = this.w < 520 ? 3 : 5, cut = stops.length > room, list = cut ? stops.slice(-room) : stops; const ol = $('#stops'); ol.replaceChildren(); if (cut) { const li = document.createElement('li'); li.className = 'more'; li.setAttribute('aria-label', `${stops.length - room} earlier places`); ol.append(li); }
-    list.forEach((s, i) => { const li = document.createElement('li'), end = i === list.length - 1; li.textContent = NAMES[s.type]; if (end) { li.className = 'end'; li.style.setProperty('--p', `${Math.round(Math.max(.10, Math.min(.96, s.p)) * 100)}%`); li.append(document.createElement('i')); } ol.append(li); });
+    list.forEach((s, i) => { const li = document.createElement('li'), end = i === list.length - 1; li.textContent = s.name; if (end) { li.className = 'end'; li.style.setProperty('--p', `${Math.round(Math.max(.10, Math.min(.96, s.p)) * 100)}%`); li.append(document.createElement('i')); } ol.append(li); });
   }
 }

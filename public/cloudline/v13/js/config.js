@@ -2,7 +2,6 @@
 // "s" is distance along the line; an object at s is drawn at z = -(s - origin).
 export const LANE = 3.4, ROOF = 3.75, CAR = 16, GAP = 0.62, PITCH = CAR + GAP, HALFW = 1.42;
 export const VALLEY = 0, HALLS = 1, CAVE = 2, DUSK = 3, VEIL = 4;
-export const NAMES = ['Blossom Valley', 'Cloud Halls', 'Crystal Cave', 'Sunset Isles', 'The Veil'];
 export const MODULE = [24, 24, 18, 24, 24];
 const dir = (az, el) => { const a = az * Math.PI / 180, e = el * Math.PI / 180; return [Math.sin(a) * Math.cos(e), Math.sin(e), -Math.cos(a) * Math.cos(e)]; };
 export const SUNS = [dir(62, 40), dir(24, 8)];              // morning light from the side, a low sun ahead at dusk

@@ -18,13 +18,13 @@ class Lane { // one running lane: a chain of trains, described by where the runn
   close(s) { this.cover(s); const c = this.cur, e = this.end(c.n); c.S2 = e; this.cur = null; this.hole = e; return e; }
 }
 export class Line {
-  constructor(seed, P = PACE.full) {
-    this.P = P; this.kids = !!P.kids; this.R = rng(seed); this.R2 = rng(seed ^ 0x5bd1e995); this.nid = 1; this.trains = []; this.obs = []; this.coins = []; this.path = []; this.seg = []; this.all = []; this.lanes = [-1, 0, 1].map(i => new Lane(i, this));
+  constructor(seed, P = PACE.full, first = 0) { // first: with which season the first places begin
+    this.P = P; this.first = first; this.kids = !!P.kids; this.R = rng(seed); this.R2 = rng(seed ^ 0x5bd1e995); this.nid = 1; this.trains = []; this.obs = []; this.coins = []; this.path = []; this.seg = []; this.all = []; this.lanes = [-1, 0, 1].map(i => new Lane(i, this));
     this.segEnd = -48; this.S = 0; this.at = 0; this.last = null; this.streak = 0; this.k = 0; this.lastAct = ''; for (const l of this.lanes) l.open(-34 - this.R() * 12 - (l.i ? this.R() * 6 : 0)); this.extend(420);
   }
   // places, in order: blossom valley, cloud halls, crystal cave, sunset isles, and a bank of cloud in which evening turns to morning
   segments(to) {
-    const R = this.R2, order = [VALLEY, HALLS, CAVE, DUSK, VEIL]; while (this.segEnd < to) { const i = this.all.length, t = order[i % 5], g = { type: t, s0: this.segEnd }, n = t === VEIL ? 0 : Math.floor(R() * 4); g.s1 = g.s0 + (t === VEIL ? 46 : MODULE[t] * ((t === VALLEY ? (i ? 7 : 8) : t === CAVE ? 8 : 9) + n)); this.segEnd = g.s1; this.seg.push(g); this.all.push(g); }
+    const R = this.R2, order = [VALLEY, HALLS, CAVE, DUSK, VEIL]; while (this.segEnd < to) { const i = this.all.length, t = order[i % 5], g = { type: t, s0: this.segEnd, lap: this.first + Math.floor(i / 5) }, n = t === VEIL ? 0 : Math.floor(R() * 4); g.s1 = g.s0 + (t === VEIL ? 46 : MODULE[t] * ((t === VALLEY ? (i ? 7 : 8) : t === CAVE ? 8 : 9) + n)); this.segEnd = g.s1; this.seg.push(g); this.all.push(g); }
   }
   calm(s) { return this.seg.find(g => g.type === VEIL && s > g.s0 - 9 && s < g.s1 + 30) || null; } // nothing stands where she cannot be expected to see it
   put(type, lane, S) { // stand something on a rainbow
@@ -87,7 +87,7 @@ export class Line {
 
 // --- the runner --------------------------------------------------------------------------------------------
 export class Run {
-  constructor(seed = 1, kids = false) { const P = this.P = kids ? PACE.kids : PACE.full; this.kids = kids; this.hearts = P.hearts; this.safe = 0; this.slow = 1; this.seed = seed; this.line = new Line(seed, P); this.t = 0; this.s = 0; this.lane = 0; this.x = 0; this.vx = 0; this.y = 0; this.vy = 0; this.mode = 'run'; this.modeT = 0; this.coins = 0; this.dead = null; this.ev = []; this.buf = null; this.coy = 0; this.u = P.U0; this.spin = 0; this.combo = 0; this.comboT = 0; }
+  constructor(seed = 1, kids = false, first = 0) { const P = this.P = kids ? PACE.kids : PACE.full; this.kids = kids; this.hearts = P.hearts; this.safe = 0; this.slow = 1; this.seed = seed; this.line = new Line(seed, P, first); this.t = 0; this.s = 0; this.lane = 0; this.x = 0; this.vx = 0; this.y = 0; this.vy = 0; this.mode = 'run'; this.modeT = 0; this.coins = 0; this.dead = null; this.ev = []; this.buf = null; this.coy = 0; this.u = P.U0; this.spin = 0; this.combo = 0; this.comboT = 0; }
   trainPos(t) { return t.S1 + t.v * (t.t1 - this.t); }
   support(x, s) { // is there a roof under this point?
     const L = Math.round(clamp(x / LANE, -1, 1)), dx = x - L * LANE, has = l => this.line.trains.some(t => t.lane === l && this.on(t, s)); if (has(L)) return true; const o = L + Math.sign(dx); return Math.abs(dx) > 1.32 && o >= -1 && o <= 1 && has(o); }
