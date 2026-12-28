@@ -66,6 +66,7 @@ h2, .big { font: 400 clamp(48px, 11.4vmin, 100px)/.9 "Bagel Fat One", ui-rounded
 h2 { margin-bottom: 18px; }
 .lead { font-size: clamp(18px, 2.7vmin, 24px); font-weight: 600; line-height: 1.3; max-width: 34em; }
 .how { margin-top: 10px; color: var(--soft); font-size: clamp(15px, 2.1vmin, 18px); max-width: 44em; line-height: 1.4; }
+.how.win { margin-top: 3px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 18px; }
 .title .row, .pause .row { margin-top: 0; }
 .go { min-height: 56px; padding: 0 34px; border-radius: 30px; background: var(--ink); color: var(--deep); font-size: 21px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; white-space: nowrap; }
@@ -74,8 +75,6 @@ h2 { margin-bottom: 18px; }
 .title .go { padding-inline: clamp(24px, 3.9vw, 48px); }
 .plain { min-height: 56px; padding: 0 22px; border-radius: 30px; background: rgb(255 250 255 / .18); font-size: 18px; font-weight: 500; } .plain:hover { background: rgb(255 250 255 / .24); }
 .best { font-size: 16px; font-weight: 500; color: var(--soft); margin-top: 6px; } .best:empty { display: none; }
-.tally { display: flex; align-items: center; gap: 8px; margin-top: 12px; font-size: 20px; } .tally img { width: 28px; height: 28px; } .tally b { font-weight: 600; font-variant-numeric: tabular-nums; } .tally span { color: var(--soft); font-weight: 600; margin-left: 14px; }
-.tally .new { color: var(--deep); background: #ffdf4a; border-radius: 20px; padding: 2px 13px; font-weight: 600; }
 .over .lead { color: var(--soft); margin-bottom: 4px; } .big span { font-variant-numeric: tabular-nums; }
 
 /* the route, as stretches of the rainbow */
@@ -138,13 +137,27 @@ input { font: inherit; color: var(--deep); background: var(--ink); border: 0; bo
 [data-view=riders] .scrim { background: linear-gradient(to top, rgb(38 18 70 / .92), rgb(42 20 74 / .68) 55%, rgb(46 24 80 / .30)); } [data-view=dress] .scrim { opacity: 0; } [data-view=riders] .sheet { pointer-events: auto; touch-action: pan-y; } [data-view=dress] .sheet { visibility: hidden; } [data-view=riders] .riders { display: block; animation: rise .4s cubic-bezier(.2, .7, .2, 1) backwards; }
 .typing .sheet { inset: 0 0 auto 0; } .typing .sheet::before { display: none; } /* while the keyboard is up, the box is at the top */
 
-/* what a run earned */
-.earned { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin-top: 12px; } .earned[hidden] { display: none; } .bag { display: inline-flex; align-items: center; gap: .3em; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; font-size: 27px; padding: 5px 18px 5px 12px; border-radius: 26px; background: #ffdf4a; color: var(--deep); } .bag .star { fill: #fff6cf; stroke: #b06a00; } #sum { color: var(--soft); font-weight: 500; font-size: 16px; } .bag.pop { animation: got .8s ease-out; }
+/* what a run earned, and what for: two or three sums, and what they come to */
+[data-view=over] .scrim { background: linear-gradient(to top, rgb(38 18 70 / .88), rgb(44 22 78 / .62) 42%, rgb(50 26 84 / .34) 62%, transparent 86%); }
+.ic { width: 32px; height: 32px; flex: none; } .over .best { font-size: clamp(16px, 2.300vmin, 20px); font-weight: 600; margin-top: 4px; }
+.earned { display: grid; gap: 7px; margin-top: 14px; max-width: 440px; } .way { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 5px 18px 5px 13px; border-radius: 20px; background: rgb(52 22 84 / .66); transition: opacity .25s, transform .25s; } .way p { flex: 1 1 auto; line-height: 1.15; white-space: nowrap; } .way b { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; } .way small { display: block; margin-top: 2px; font-size: 15px; color: var(--soft); } .way .n { display: inline-flex; align-items: center; gap: .3em; font-size: 24px; } .way .n b { font-size: 1em; min-width: 1.25em; text-align: right; }
+.way.wait { opacity: 0; transform: translateX(-12px); } .bag { background: #ffdf4a; color: var(--deep); padding-left: 18px; } .bag.wait { opacity: 1; transform: none; } .bag .star { fill: #fff6cf; stroke: #b06a00; } .bag .n { font-size: 28px; } .bag.pop .n { animation: got .8s ease-out; }
+/* the stars of this run, adding up: each comes down from what it was won with */
+.sofar { position: absolute; top: calc(var(--t) + clamp(25px, 4.9vmin, 42px) * 1.36 + clamp(14px, 2.1vmin, 18px) * 1.62); right: var(--rr); display: flex; align-items: center; gap: .28em; font-size: clamp(17px, 2.7vmin, 24px); font-weight: 600; line-height: 1.2; text-shadow: 0 1px 6px rgb(0 0 0 / .55); } .sofar b { font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+.sofar .fly { position: absolute; left: 0; opacity: 0; } .sofar.hit .star:first-child { animation: hit .3s .24s ease-out backwards; } .sofar.hit .fly { animation: fall .3s ease-in; } @keyframes fall { from { opacity: 1; transform: translateY(var(--up)) scale(.7); } to { opacity: 1; transform: none; } }
+/* and how to win them, where they are spent */
+.rule { flex: none; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 14px; max-width: 460px; padding: 0 var(--rr) 0 var(--l); font-size: 16px; font-weight: 600; color: var(--soft); white-space: nowrap; } .rule span { display: inline-flex; align-items: center; gap: .32em; } .rule .ic { width: 22px; height: 22px; }
 
 @media (max-height: 430px) { h1 { font-size: clamp(60px, 29vh, 124px); } h2, .big { font-size: clamp(44px, 20vh, 80px); } h2 { margin-bottom: 10px; } .row { margin-top: 12px; } .go, .plain { min-height: 46px; } .stops { margin-top: 14px; } .set { grid-auto-flow: column; gap: 8px 26px; margin-top: 12px; } .set span { width: auto; } .set button { min-width: 48px; padding-inline: 10px; } .set p { display: none; } }
 @media (max-width: 520px) { .set span { width: 100%; } .title .go { flex: 1 1 40%; padding-inline: 12px; } .title .dress { flex: 1 1 100%; } .title .plain { flex: 1 1 100%; min-height: 48px; } .go, .plain { min-height: 56px; } .over .go { flex: 1 1 auto; } .set button { padding-inline: 11px; min-width: 54px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 @media (orientation: landscape) { h1 { font-size: clamp(58px, min(10.4vw, 25vh), 168px); } } /* held sideways, the name leaves room for her */
-@media (max-height: 430px) { .who { width: 100px; padding: 7px 6px 8px; border-radius: 20px; } .nick { font-size: 17px; } .fresh .nick { font-size: 14px; } .wee { font-size: 14px; } .riders h2 { margin-bottom: 16px; } .plus { font-size: 40px; } .earned { margin-top: 8px; } .bag { font-size: 22px; } }
-@media (max-height: 350px) { .over .stops { display: none; } }
+@media (max-height: 430px) { .who { width: 100px; padding: 7px 6px 8px; border-radius: 20px; } .nick { font-size: 17px; } .fresh .nick { font-size: 14px; } .wee { font-size: 14px; } .riders h2 { margin-bottom: 16px; } .plus { font-size: 40px; } .ic { width: 26px; height: 26px; } }
+@media (orientation: landscape) and (max-height: 599px) { .earned { display: flex; flex-wrap: wrap; max-width: none; margin-top: 8px; } .way { flex: 0 0 auto; min-height: 46px; gap: 8px; padding: 4px 12px 4px 9px; border-radius: 17px; } .way .n b { min-width: 0; } .way b { font-size: 18px; } .way small { font-size: 14px; } .way .n { font-size: 21px; margin-left: 6px; } .bag { padding-left: 14px; } .bag .n { font-size: 24px; } .rule { font-size: 14px; padding: 0 calc(var(--rr) * .8) 0 18px; } .rule .ic { width: 18px; height: 18px; } }
+@media (orientation: landscape) and (min-height: 600px) { .rule { padding: 0 calc(var(--rr) * .8) 0 18px; } }
+@media (min-width: 700px) and (min-height: 600px) { .ic { width: 38px; height: 38px; } .earned { max-width: 500px; } .way { min-height: 64px; } .way b { font-size: 23px; } .way small { font-size: 17px; } .way .n { font-size: 28px; } .bag .n { font-size: 34px; } .rule { font-size: 19px; max-width: 540px; } .rule .ic { width: 26px; height: 26px; } }
+@media (max-height: 640px) { .over .stops { display: none; } }
+@media (max-height: 360px) { .how.win { display: none; } }
+@media (orientation: portrait) and (max-height: 640px) { .rule { display: none; } .earned { gap: 5px; margin-top: 8px; } .way { min-height: 44px; padding-block: 3px; } .way small { margin-top: 0; font-size: 14px; } .over .row { margin-top: 12px; gap: 8px; } .over .go, .over .plain { min-height: 48px; } }
+@media (max-width: 360px) { .way { gap: 9px; padding-inline: 10px 13px; } .over .go { padding-inline: 14px; font-size: 19px; } .over .plain { padding-inline: 14px; font-size: 16px; } .rule span:last-child { display: none; } }
 .tech { margin-top: 12px; max-width: 60em; font-size: 14px; line-height: 1.4; color: var(--soft); overflow-wrap: anywhere; }

@@ -84,6 +84,7 @@ export const stars = r => Math.max(0, GIFT + Object.values(r.got).reduce((a, b) 
 export function merge(a, b) {
   const o = clean(a), p = clean(b), n = p.at > o.at ? p : o; for (const [k, v] of Object.entries(p.got)) o.got[k] = Math.max(v, o.got[k] || 0); o.own = [...new Set([...o.own, ...p.own])].sort(); o.wear = { ...n.wear }; o.at = n.at; for (const k of ['best', 'bestKids', 'runs']) o[k] = Math.max(o[k], p[k]); if (!o.name) o.name = p.name; o.got = Object.fromEntries(Object.entries(o.got).sort(([x], [y]) => x < y ? -1 : 1)); return o;
 }
-// a run's stars: one for every twenty metres, one for every four flowers, and a present for a new best
-export const reward = (m, flowers, record) => { const way = Math.floor(m / 20), bunch = Math.floor(flowers / 4), best = record ? 25 : 0; return { way, bunch, best, all: way + bunch + best }; };
+// a run's stars: one for every twenty metres, one for every four flowers, and a present for a new best. The page says so too: index.html
+export const won = (m, flowers) => ({ way: Math.floor(m / 20), bunch: Math.floor(flowers / 4) });
+export const reward = (m, flowers, record) => { const { way, bunch } = won(m, flowers), best = record ? 25 : 0; return { way, bunch, best, all: way + bunch + best }; };
 export const outfit = r => Object.fromEntries(KINDS.map(k => [k.id, r.wear[k.id] || k.items[0].id]));

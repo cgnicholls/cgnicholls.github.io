@@ -15,7 +15,7 @@ import { Pace } from './pace.js';
 import { thrifty, spare } from './gpu.js';
 import { Dresser } from './dresser.js';
 import { Wardrobe, Riders } from './wardrobe.js';
-import { outfit, reward, stars } from './outfit.js';
+import { outfit, reward, stars, won } from './outfit.js';
 import * as saves from './saves.js';
 import { LANE, ROOF, PITCH, SUNS, VALLEY, HALLS, CAVE, DUSK, VEIL, clamp, lerp, damp, smooth } from './config.js';
 
@@ -57,7 +57,7 @@ const fly = [], look = { dof: 0, mb: 0, bloom: .10, rays: 0, vig: .55, sat: 1.05
 const GRADE = [{ expo: .47, bloom: .055, sat: 1.18, con: .50, tint: [1.0, 1.0, .99] }, { expo: .42, bloom: .05, sat: 1.18, con: .54, tint: [1.0, 1.0, 1.0] }, { expo: .80, bloom: .22, sat: 1.12, con: .46, tint: [1.0, .985, 1.02] }, { expo: .43, bloom: .09, sat: 1.13, con: .48, tint: [1.0, .995, 1.0] }, { expo: .45, bloom: .05, sat: 1.10, con: .38, tint: [1.0, 1.0, 1.0] }];
 const typeAt = s => { const g = run.line.seg.find(g => s < g.s1) || run.line.seg[run.line.seg.length - 1]; return g ? g.type : VALLEY; };
 
-function reset(r0) { run = r0; origin = 0; dead = null; slow = 1; fly.length = 0; shown = 0; fx.clear(); runner.mode = 'run'; runner.blend = 0; runner.phase = .1; runner.lean = runner.yaw = runner.pitch = runner.bend = 0; runner.fresh = true; runner.visible = true; Object.assign(rig, { x: 0, y: 0, vy: 0, kick: 0, kv: 0, roll: 0, dip: 0, hop: 0, hopT: 9, shake: 0 }); look.hurt = 0; ui.coins(0, true); ui.distance(0); ui.hearts(run.kids ? run.hearts : 0); }
+function reset(r0) { run = r0; origin = 0; dead = null; slow = 1; fly.length = 0; shown = 0; fx.clear(); runner.mode = 'run'; runner.blend = 0; runner.phase = .1; runner.lean = runner.yaw = runner.pitch = runner.bend = 0; runner.fresh = true; runner.visible = true; Object.assign(rig, { x: 0, y: 0, vy: 0, kick: 0, kv: 0, roll: 0, dip: 0, hop: 0, hopT: 9, shake: 0 }); look.hurt = 0; ui.coins(0, true); ui.stars(0); bunch = 0; ui.distance(0); ui.hearts(run.kids ? run.hearts : 0); }
 function fresh(seed, k = kids) { reset(new Run(seed, k)); }
 // the title: she canters along one endless rainbow over the clouds at sunset, seen from in front with the low sun on her face
 function scene(place = DUSK, u = 12.5, at = 0) { const r0 = new Run(1, true), P = { ...PACE.kids, speedAt: () => u, distAt: t => at + u * t }; r0.P = P; r0.line = { P, trains: [{ id: 3, lane: 0, x: 0, S1: -900, S2: Infinity, t1: 0, v: 0, n: 4000, s: -900, vf: 1 }], obs: [], coins: [], path: [], seg: [{ type: place, s0: -5e3, s1: 1e6 }], all: [], S: 1e9, extend() { }, prune() { } }; r0.t = 24; r0.kids = false; r0.hearts = 1; return r0; }
@@ -100,7 +100,7 @@ function tumble(d) { // where she goes after that
   D.vy -= g * d; D.y += D.vy * d; const floor = on ? 0 : D.land ? -ROOF : -12; if (D.y < floor) { if (!D.hit && D.vy < -3) { D.hit = true; if (!on) { fx.petals(D.x, ROOF + floor, D.p, 2, 40, 1.3); sound.event('thicket'); } } D.y = floor; D.vy = 0; if (!on && runner.mode === 'fall') runner.go('sit', .3); } D.x += D.vx * d; D.vx *= Math.exp(-3 * d); st.x = D.x; st.y = ROOF + D.y; st.z = -(D.p - origin); st.speed = 6; st.lean = st.yaw = st.pitch = st.bend = 0; runner.update(d, st); dresser.step(d);
 }
 function finish() {
-  state = 'over'; pace.running = false; const m = Math.floor(run.s), key = run.kids ? 'bestKids' : 'best', r = saves.me(), was = r[key], rec = m > was && was > 0, got = reward(m, run.coins, rec); saves.earn(got.all); saves.change(r => { r[key] = Math.max(was, m); r.runs++; }); store.set('fit', [tier, +res.scale.toFixed(2)]); ui.coins(run.coins); robe.shown = -1; ui.show('over', { m, coins: run.coins, best: Math.max(was, m), record: rec, kids: run.kids, why: dead.why, got, stops: run.line.all.filter(g => g.s0 < run.s).map(g => ({ type: g.type, p: (run.s - g.s0) / (g.s1 - g.s0) })) }); robe.purse(true); document.querySelector('.over .dress').classList.toggle('ready', robe.could()); sound.event('over', { record: rec });
+  state = 'over'; pace.running = false; const m = Math.floor(run.s), key = run.kids ? 'bestKids' : 'best', r = saves.me(), was = r[key], rec = m > was && was > 0, got = reward(m, run.coins, rec); saves.earn(got.all); saves.change(r => { r[key] = Math.max(was, m); r.runs++; }); store.set('fit', [tier, +res.scale.toFixed(2)]); ui.coins(run.coins); robe.shown = -1; ui.show('over', { m, coins: run.coins, best: Math.max(was, m), was, record: rec, kids: run.kids, why: dead.why, got, stops: run.line.all.filter(g => g.s0 < run.s).map(g => ({ type: g.type, p: (run.s - g.s0) / (g.s1 - g.s0) })) }); robe.purse(true); document.querySelector('.over .dress').classList.toggle('ready', robe.could()); sound.event('over', { record: rec });
 }
 
 // --- one step of the world ---------------------------------------------------------------------------------
@@ -189,13 +189,13 @@ function tick(now) {
   raf = 0; if (state === 'load' || document.hidden) return; const dt = pace.tick(now); if (dt && !paused && !query.has('fixed')) pace.watch(dt);
   if (paused) frame(0); else { if (dt) frame(dt); kick(); }
 }
-let looked = 0, beat = 0, well = 0, peek = null; // when the chip was last looked at, how often it has been found well, and who wants to see the finished picture
+let bunch = 0, looked = 0, beat = 0, well = 0, peek = null; // when the chip was last looked at, how often it has been found well, and who wants to see the finished picture
 function frame(dt) {
   if (state === 'play' && !dead && !query.has('hold') && introT > .5) { beat += dt; if (looked !== run || (wary && well < 12 && beat > 5)) { looked = run; beat = 0; well++; if (!alive()) { gone(`run, ${Math.round(run.s)} m`); return; } } }
   if (resume < 1) resume = Math.min(1, resume + dt / 1.1); let k = resume < 1 ? .12 + .88 * smooth(0, 1, resume) : 1;
   if (dead) { dead.t += dt; slow = dead.t < .07 ? .06 : lerp(.34, .95, smooth(.35, 1.2, dead.t)); k = slow; look.hurt = smooth(.02, .5, dead.t) * .6; look.vig = lerp(.55, .76, smooth(0, .8, dead.t)); for (const c of run.line.coins) if (!c.got && c.s < dead.s + 9 && (c.k -= dt * 4.5) < .03) c.got = true; if (dead.t > (dead.why === 'fall' ? 1.25 : 1.75) && state === 'play') finish(); } else look.vig = damp(look.vig, .55, 4, dt);
   const d = dt * k; time += d; fade = Math.min(1, fade + dt * 2.6); if (!dead) while (run.s - origin > 960) origin += 480; if (d > 0) { simulate(d); if (!dead) pose(d); else tumble(d); }
-  fx.step(d); const s = camera(d, dt); coinsHome(d); tone(dt, s); if (!blind) { draw(dt, s); if (peek && fade >= 1) { const f = peek; peek = null; f(arrived(canvas)); } } if (state === 'play' && !dead) { ui.distance(run.s); hint.step(); } 
+  fx.step(d); const s = camera(d, dt); coinsHome(d); tone(dt, s); if (!blind) { draw(dt, s); if (peek && fade >= 1) { const f = peek; peek = null; f(arrived(canvas)); } } if (state === 'play' && !dead) { ui.distance(run.s); const w = won(run.s, shown); ui.stars(w.way + w.bunch, w.bunch > bunch ? 3.1 : 1.3); bunch = w.bunch; hint.step(); } 
   sound.update(dt, { u: dead ? dead.cam * slow : run.u, type: typeAt(s + 4), state: state === 'dress' ? 'title' : state, dead: !!dead, s: run.s, kids: run.kids }); frames++;
 }
 // --- input -------------------------------------------------------------------------------------------------
