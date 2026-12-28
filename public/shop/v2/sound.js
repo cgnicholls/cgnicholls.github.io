@@ -29,3 +29,5 @@ export async function say(k) {
 addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
 export const bell = safe(t => { for (const [f, v, d] of [[2093, .13, 1.5], [4210, .05, .8], [5890, .03, .5], [2101, .07, 1.6]]) tone(f, t, d, v); });
 export const coin = safe(t => { tone(1976, t, .1, .07); tone(2637, t + .08, .5, .08); });
+export const key = safe(t => { tone(520, t, .05, .05, 'triangle'); tone(180, t, .04, .08, 'triangle'); });
+export const clink = safe(t => { tone(3100 + Math.random() * 500, t, .16, .05); tone(4700 + Math.random() * 600, t + .02, .22, .03); });

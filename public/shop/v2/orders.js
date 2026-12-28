@@ -5,6 +5,7 @@
 //   count   the right number of one thing        look    colour and size        riddle  clues and odd ones out
 //   pair    two things in one order               more    more, less, the same   where   between and next to
 //   memory  three things, or things in order
+import * as Till from './till.js';
 const T = (one, many, d) => ({ one, many, ...d });
 export const ITEMS = {
   apple_red: T('red apple', 'red apples', { food: 1, fruit: 1, col: 'red' }), apple_green: T('green apple', 'green apples', { food: 1, fruit: 1, col: 'green' }),
@@ -12,8 +13,8 @@ export const ITEMS = {
   ball: T('ball', 'balls', { toy: 1 }), duck: T('rubber duck', 'rubber ducks', { toy: 1, col: 'yellow' }), hat: T('hat', 'hats', {}),
   ball_s: T('little ball', 'little balls', { toy: 1, twin: 'ball' }), cake: T('cake', 'cakes', { food: 1 }), shell: T('shell', 'shells', {}), duck_s: T('little rubber duck', 'little rubber ducks', { toy: 1, col: 'yellow', twin: 'duck' }), croissant: T('croissant', 'croissants', { food: 1 }), bucket: T('bucket', 'buckets', {}),
 };
-export const START = 9, STOCK = Object.keys(ITEMS), stock = s => STOCK.slice(0, Math.min(STOCK.length, START + s.visits));
-export const FRIENDS = ['rabbit', 'bear', 'cat', 'penguin', 'fox', 'panda', 'duck', 'koala'], friends = s => FRIENDS.slice(0, Math.min(8, 4 + Math.max(0, s.visits - (STOCK.length - START))));
+export const START = 9, STOCK = Object.keys(ITEMS), stock = s => s.mode === 'till' ? STOCK : STOCK.slice(0, Math.min(STOCK.length, START + s.visits));
+export const FRIENDS = ['rabbit', 'bear', 'cat', 'penguin', 'fox', 'panda', 'duck', 'koala'], friends = s => s.mode === 'till' ? Till.friends(s) : FRIENDS.slice(0, Math.min(8, 4 + Math.max(0, s.visits - (STOCK.length - START))));
 const W = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'], cap = t => t[0].toUpperCase() + t.slice(1);
 const np = (n, k) => n > 1 ? `${W[n]} ${ITEMS[k].many}` : `${/^[aeiou]/.test(ITEMS[k].one) ? 'an' : 'a'} ${ITEMS[k].one}`, list = a => a.length < 3 ? a.join(' and ') : `${a.slice(0, -1).join(', ')} and ${a.at(-1)}`;
 let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647, from = a => a[R() * a.length | 0];
@@ -77,11 +78,12 @@ for (const k of STOCK) LINES['is.' + k] = `That is ${big[k] ? 'a ' + big[k] : np
 for (let a = 1; a < 8; a++) for (let b = a + 1; b < 9; b++) if (b - a < 4) { LINES[`gt${b}.${a}`] = `${cap(W[b])} is more than ${W[a]}.`; LINES[`lt${a}.${b}`] = `${cap(W[a])} is fewer than ${W[b]}.`; }
 for (const b of B) { LINES[b.id] = b.say; if (b.why) LINES[b.id + '.why'] = b.why; }
 
+Object.assign(LINES, Till.LINES);
 // ---------- the child's record ----------
 export const SKILLS = { count: ['Counting out', ['1 to 3', '4 to 6', '7 to 10']], look: ['Colour and size', ['one kind', 'two kinds together', '“but not”, “some of each”']], riddle: ['Clues and odd ones out', ['simple clues', 'riddles', 'clues with “not”']], pair: ['Two things at once', ['one of each', 'up to 3 of each', 'up to 5 of each']], more: ['More, less, the same', ['which has more', 'the same, one more', 'one less, two more']], where: ['Between and next to', ['in between', 'next to, but not']], memory: ['Remembering three things', ['three things', 'in the right order', 'three things with numbers']] };
 export const VISIT = 6; const from0 = { count: 0, look: 0, riddle: 0, pair: 0, more: 1, where: 2, memory: 2 }, FIRST = ['count', 'look', 'riddle', 'pair', 'count', 'riddle'];
 const today = (d = new Date()) => Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5), sk = (s, k) => s.skills[k] ??= { lv: 0, up: 0, down: 0, seen: 0, last: [] };
-export const fresh = name => ({ v: 1, name, mode: 'shop', visits: 0, skills: {}, items: {}, lamps: {}, log: [] });
+export const fresh = (name, mode) => mode === 'till' ? Till.fresh(name) : ({ v: 1, name, mode: 'shop', visits: 0, skills: {}, items: {}, lamps: {}, log: [] });
 const shuffle = (a, r = Math.random) => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = r() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const uses = o => [...Object.keys(o.want || {}), ...(o.near || []), ...(o.row || []), ...(o.k ? [o.k] : [])], fits = (o, st) => uses(o).every(k => st.includes(k)) && (!o.one || o.one.some(k => st.includes(k))) && (!o.pool || o.pool.filter(k => st.includes(k)).length > 2);
 /** Six customers: mostly what is newest or shakiest, never the same skill twice running. `only` keeps to one skill. */
@@ -101,8 +103,8 @@ export function record(s, id, ok, ms, given, day = today(), at = Date.now()) {
   s.log.push([at, id, ok ? 1 : 0, Math.round(ms), given]); if (s.log.length > 3000) s.log.splice(0, 500); return out;
 }
 export function finish(s) { const a = stock(s).length, f = friends(s).length; s.visits++; const b = stock(s), g = friends(s); return { item: b.length > a ? b.at(-1) : null, friend: g.length > f ? g.at(-1) : null }; }
-export const lamps = s => Object.values(s.lamps).filter(l => l[1]).length;
-export function merge(a, b) { const n = x => x.log.length + x.visits * 10, first = n(a) !== n(b) ? n(a) > n(b) : JSON.stringify(a.skills) >= JSON.stringify(b.skills), [hi, lo] = first ? [a, b] : [b, a], m = structuredClone(hi), seen = new Set(m.log.map(l => l[0] + l[1])); for (const l of lo.log) if (!seen.has(l[0] + l[1])) m.log.push(l); m.log.sort((x, y) => x[0] - y[0]); for (const [k, v] of Object.entries(lo.items)) if (!m.items[k] || v[2] > m.items[k][2]) m.items[k] = v; for (const [k, v] of Object.entries(lo.lamps)) if (!m.lamps[k] || (v[1] && !m.lamps[k][1])) m.lamps[k] = v; for (const [k, v] of Object.entries(lo.skills)) m.skills[k] ??= v; m.visits = Math.max(a.visits, b.visits); return m; }
+export const lamps = s => s.mode === 'till' ? Till.lamps(s) : Object.values(s.lamps).filter(l => l[1]).length;
+export function merge(a, b) { if (a.mode === 'till') return Till.merge(a, b); const n = x => x.log.length + x.visits * 10, first = n(a) !== n(b) ? n(a) > n(b) : JSON.stringify(a.skills) >= JSON.stringify(b.skills), [hi, lo] = first ? [a, b] : [b, a], m = structuredClone(hi), seen = new Set(m.log.map(l => l[0] + l[1])); for (const l of lo.log) if (!seen.has(l[0] + l[1])) m.log.push(l); m.log.sort((x, y) => x[0] - y[0]); for (const [k, v] of Object.entries(lo.items)) if (!m.items[k] || v[2] > m.items[k][2]) m.items[k] = v; for (const [k, v] of Object.entries(lo.lamps)) if (!m.lamps[k] || (v[1] && !m.lamps[k][1])) m.lamps[k] = v; for (const [k, v] of Object.entries(lo.skills)) m.skills[k] ??= v; m.visits = Math.max(a.visits, b.visits); return m; }
 const HELP = { count: 'Ask her to fetch things at home: “three spoons, please”. Let her say when she has finished.', look: 'Give orders with a trap in them: “the little spoon, not the big one”.', riddle: 'Play “I’m thinking of something…” in the car, and swap who asks. Ask her why the odd one is odd.', pair: 'Ask for two things from upstairs at once.', more: 'Put out two small piles of raisins. Which has more? Can you make them the same?', where: 'Use “between”, “next to”, “behind” when you ask for things. Then let her hide a toy and tell you where.', memory: 'Play “I went to the shop and I bought…”. Three things is plenty.' };
 export function advice(s) { const out = []; for (const [k, x] of Object.entries(s.skills)) { const r = x.last.slice(-4), miss = r.filter(v => !v).length; if (r.length > 1 && miss >= r.length / 2) out.push([SKILLS[k][0], HELP[k]]); } if (!out.length) out.push(['Nothing worrying', s.log.length < 12 ? 'After a couple of visits this page will say what to work on.' : 'Nothing is shaky at the moment. One or two short visits a day is plenty.']); return out; }
 /** The crates on the counter for an order, in the order they stand. */

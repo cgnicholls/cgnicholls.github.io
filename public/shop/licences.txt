@@ -1,6 +1,7 @@
 HARBOUR SHOP: WHAT IT IS BUILT FROM
 
-The stall, the crates, the balls, eggs and carrots, the bell, the ferry, the animals and their
+The stall, the crates, the balls, eggs and carrots, the bell, the
+till and its coins (not pictures of real ones), the ferry, the animals and their
 fur, the jetty, the lighthouse and cottage, the
 clouds, the water and every sound effect were made for this game.
 
@@ -13,7 +14,7 @@ island_tree_01, island_tree_02, shrub_03, grass_medium_01. Surfaces:
 weathered_brown_planks, coated_pine, oak_veneer_01, aerial_grass_rock,
 roof_slates_02. In the shop: food_apple_01, lemon, bananas, croissant,
 strawberry_chocolate_cake, rubber_duck_toy, lambis_shell, wooden_bucket_01,
-wicker_basket_01.
+wicker_basket_01, potted_plant_02, tea_set_01.
 
 ------------------------------------------------------------------------
 Voice

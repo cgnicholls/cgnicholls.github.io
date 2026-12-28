@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <title>Harbour Shop</title>
 <!-- Unlisted on purpose: nothing else on the site links here, and search engines are asked to leave it out.
-     The game's own files are in v1/. To release a change, give that folder the next number, so that no browser
+     The game's own files are in v2/. To release a change, give that folder the next number, so that no browser
      ever mixes old files with new ones.
      There is no private data here. A guest's visit stays in their own browser until the page is closed. -->
-<base href="v1/">
+<base href="v2/">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eOa9gD1hqVcsf7rqro3lxVYrW9G88VJZH5C9O34wQQk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://game-saves-production.up.railway.app; base-uri 'self'; form-action 'none'">
-<meta name="description" content="Listen to furry customers and fill their baskets: counting, riddles, more and less, and remembering. For ages 4 and 5. Plays in the browser, made for an iPad.">
+<meta name="description" content="Serve furry customers at a harbour shop: listen and fetch for ages 3 to 5, or work the till and give change for ages 5 to 8. Plays in the browser, made for an iPad.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="saves" content="https://game-saves-production.up.railway.app">
@@ -19,7 +19,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Harbour Shop">
 <meta property="og:title" content="Harbour Shop">
-<meta property="og:description" content="Listen to furry customers and fill their baskets: counting, riddles, more and less, and remembering. For ages 4 and 5. Plays in the browser, made for an iPad.">
+<meta property="og:description" content="Serve furry customers at a harbour shop: listen and fetch for ages 3 to 5, or work the till and give change for ages 5 to 8. Plays in the browser, made for an iPad.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cgnicholls.github.io/shop/">
 <meta property="og:image" content="https://cgnicholls.github.io/shop/share.jpg">
@@ -36,7 +36,8 @@
 </head>
 <body data-at="load">
 <canvas id="view" aria-hidden="true"></canvas>
-<div id="stall"><div id="back" class="tier"></div><div id="baskets"></div><button id="bell" aria-label="Ring the bell: it is ready"><img src="./art/bell.webp" alt="" draggable="false"></button><div id="fronts"></div><div id="crates" role="group" aria-label="Crates"></div></div>
+<div id="stall"><div id="back" class="tier"></div><div id="decor" aria-hidden="true"></div><div id="counter"></div><div id="baskets"></div><button id="bell" aria-label="Ring the bell: it is ready"><img src="./art/bell.webp" alt="" draggable="false"></button><div id="fronts"></div><div id="crates" role="group" aria-label="Crates"></div></div>
+<div id="till"></div><div id="slate"></div>
 <div id="bubble" aria-hidden="true"></div>
 <div id="awning" aria-hidden="true"></div>
 <div id="sign"><p id="ask" aria-live="polite"></p><ol id="dots" aria-hidden="true"></ol></div>
@@ -44,11 +45,14 @@
 <button class="round" id="sayB" aria-label="Say it again"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg></button>
 <div id="fly" aria-hidden="true"></div>
 
-<section class="panel" id="title"><h1>Harbour Shop</h1><div id="crew" role="group" aria-label="Who is the shopkeeper"></div><button class="go" id="goB" data-go="open">Open the shop!</button><button class="wood" id="whoB" data-go="who">Who’s playing?</button><p id="lampL"></p></section>
+<section class="panel" id="title"><h1>Harbour Shop</h1><div id="crew" role="group" aria-label="Who is the shopkeeper"></div><button class="go" id="goB" data-go="open">Open the shop!</button><div id="more"><button class="wood" id="whoB" data-go="who">Who’s playing?</button><button class="wood" id="lvlB" data-go="levels">Levels</button><button class="wood" id="catG" data-go="cat">Decorate</button></div><p id="lampL"></p></section>
 <button id="grownB" aria-label="Grown-ups: press and hold">Grown-ups<small>press and hold</small></button>
 
-<section class="panel sheet" id="end"><h2 id="endH"></h2><div id="newI"></div><ul id="endL"></ul><button class="go" data-go="open">Open again</button><button class="wood" data-go="home">Close the shop</button></section>
-<section class="panel sheet" id="who"><h2>Who’s in the shop today?</h2><div id="names"></div><form id="newF"><label for="newN">New shopkeeper’s name</label><input id="newN" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button class="go">Start</button></form></section>
+<section class="panel sheet" id="end"><h2 id="endH"></h2><div id="newI"></div><ul id="endL"></ul><button class="go" data-go="open">Open again</button><div id="endM"><button class="wood" id="spendB" data-go="cat">Spend your tips</button><button class="wood" data-go="home">Close the shop</button></div></section>
+<section class="panel sheet" id="who"><h2>Who’s in the shop today?</h2><div id="names"></div><form id="newF"><label for="newN">New shopkeeper’s name</label><input id="newN" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done"><fieldset><legend>Which side of the shop?</legend><label><input type="radio" name="mode" value="shop" id="gShop"><span><b>Listen and fetch</b>Counting, clues and remembering, all read aloud. About 3 to 5.</span></label><label><input type="radio" name="mode" value="till" id="gTill"><span><b>Work the till</b>Adding prices, taking away and giving change. About 5 to 8.</span></label></fieldset><p id="newT" role="status"></p><button class="go">Start</button></form></section>
+<section class="panel sheet" id="levels"><h2>Which customers today?</h2><div id="lvB" class="scroll"></div><button class="wood" data-go="home">Back</button></section>
+<section class="panel sheet" id="cat"><h2>Things for your shop</h2><p id="purse"></p><div id="catB" class="scroll"></div><button class="wood" id="catGo">Done</button></section>
+<section class="panel sheet" id="pay"><p id="payT"></p><output id="payN">?</output><p id="payH" role="status"></p><div id="payF"></div><button class="wood" data-go="cat">Not today</button></section>
 <section class="panel sheet" id="login"><h2>Log in</h2><p>Log in to see your shopkeepers and keep their progress from one day to the next. Guests can play without it.</p><form id="logF"><input name="username" value="family" autocomplete="username" hidden><label for="logP">Family password</label><input id="logP" type="password" name="password" maxlength="200" autocomplete="current-password" enterkeyhint="go"><p id="logT" role="status"></p><button class="go">Log in</button></form><button class="wood" data-go="home">Play as a guest</button></section>
 <section class="panel" id="grown"><button class="wood" data-go="home">Back to the shop</button><div id="gBody" class="scroll"></div></section>
 
