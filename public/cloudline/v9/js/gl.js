@@ -5,7 +5,7 @@
 const pause = ms => new Promise(f => setTimeout(f, ms)), near = (a, b) => Math.abs(a - b) < 17; // some browsers alter a colour a little, on purpose, when a page reads it back
 const UA = navigator.userAgent, APPLE = /iPhone|iPad|iPod/.test(UA) || (/Mac/.test(navigator.platform) && navigator.maxTouchPoints > 1), IT = /iPhone/.test(UA) ? 'iPhone' : 'iPad';
 const KINDS = { fast: { powerPreference: 'high-performance' }, plain: {}, frugal: { powerPreference: 'low-power' }, full: { antialias: true, depth: true } }, BARE = { antialias: false, depth: false, stencil: false, alpha: false };
-const ORDER = APPLE ? ['plain', 'frugal', 'fast', 'full'] : ['fast', 'plain', 'frugal', 'full']; // an iPad has only one chip, so all kinds are equally quick there. Most games ask for the fast one: leave that till last, so that one game's trouble is not another's
+const ORDER = APPLE ? ['plain', 'fast', 'frugal', 'full'] : ['fast', 'plain', 'frugal', 'full']; // an iPad has only one chip, so all kinds are equally quick there. Most games ask for the fast one: so begin with another, and one game's trouble is not another's
 // Does it draw? Send a colour and see whether it comes back. That waits for the chip, so a dead one is found out here
 function trouble(gl) {
   if (!gl) return 'refused'; if (gl.isContextLost()) return 'dead'; const b = new Uint8Array(4), dot = (...c) => { gl.clearColor(...c); gl.clear(gl.COLOR_BUFFER_BIT); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, b); };
@@ -63,6 +63,6 @@ export function note(store, tier) {
 // The chip has given up at this level: write down where, and start again a level lower, on whichever connection still works. Not for ever, though
 export const tries = () => { try { return +sessionStorage.getItem('again') || 0; } catch { return 9; } };
 export function again(store, tier, kind, where, days = 90) {
-  store.set('fell', [...(store.get('fell', null) || []), `${tier} ${kind}, ${where}`].slice(-6)); store.set('cap', [LADDER.indexOf(tier) > 1 ? 'medium' : 'low', Date.now(), days]); /* in big steps: there are only three connections to use up */ store.set('opening', null);
+  store.set('fell', [...(store.get('fell', null) || []), `${tier} ${kind}, ${where}`].slice(-6)); if (days) store.set('cap', [LADDER.indexOf(tier) > 1 ? 'medium' : 'low', Date.now(), days]); /* in big steps: there are only three connections to use up */ store.set('opening', null);
   const n = tries(); try { sessionStorage.setItem('again', n + 1); } catch { /* not kept */ } return n < 4;
 }

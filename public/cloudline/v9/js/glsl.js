@@ -94,17 +94,33 @@ export const leafDFS = HEAD + `in vec2 vUv; uniform sampler2D tLeaves; layout(lo
 // --- the rainbow: seven bands of light with a skin of glass --------------------------------------------------------------------
 // only the stretch that can be seen is sent, cut into short lengths so that the haze can be worked out at their corners. iB: its own number twice, where the stretch begins along the rainbow, how long the whole rainbow is
 export const ribVS = HEAD + `in vec3 position; in vec4 iA; in vec4 iB; uniform mat4 viewMatrix, projectionMatrix; uniform vec2 uRng;` + WORLD + FOG + SKYTEX + `out vec3 vP; out vec4 vQ, vMi; FLAT out vec2 vI; void main(){ float x=position.x; vP=vec3(iA.x+x*1.47,iA.y-.075*x*x,iA.z-position.z*iA.w); float a=position.z*iA.w+iB.z; vQ=vec4(x,uOrg-vP.z,a,iB.w-a); vI=iB.xy; vMi=air(vP,uRng); gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.)); }`;
+// Built up in steps (RIB), so that a device which cannot take one of them can have the rainbow without it. All steps together are the whole
+// rainbow. There are no loops and no branches in here: the chip of one iPad stopped for good on an earlier version that had them
 export const ribFS = HEAD + WORLD + SHADOW + `in vec3 vP; in vec4 vQ, vMi; FLAT in vec2 vI; uniform vec4 uBlob[5]; uniform vec4 uRip[4]; uniform vec3 uRibK[5]; layout(location=0) out vec4 o;
-void main(){ vec3 V=uCam-vP; float dist=length(V); V/=dist; float x=vQ.x,s=vQ.y; int k=segAt(-vP.z); int t=uST[k]; vec3 L=sunDir(t); vec3 N=normalize(vec3(.10*x,1.,0.)); vec3 G=uRibK[t]; float gs=1.; { float a=-vP.z-uSS[k],b=uSS[k+1]+vP.z; if(t==2||t==3) gs=smoothstep(0.,9.,min(a,b)); if(b<9.) G=mix(G,uRibK[uST[min(k+1,5)]],.5*smoothstep(9.,0.,b)); if(k>0&&a<9.) G=mix(G,uRibK[uST[k-1]],.5*smoothstep(9.,0.,a)); } // the light of one place runs over into the next
-  vec2 w=vec2(x*.16+vI.x,s*.021); float n=texture(tCook,w-vec2(0.,uTime*.012)).g,f=texture(tCook,vec2(x*.62+vI.x,s*.009-uTime*.045)).r; float x1=x+(n-.5)*.10*smoothstep(60.,8.,dist); vec3 c=bow(x1*1.02); float y=dot(c,vec3(.3,.6,.1)); c=mix(c,vec3(1.),.05+.09*smoothstep(.55,.95,f))*(.84+.42*n)*G; c*=1.+.16*(1.-y); 
-  float sh=shade(vP,N,t); c*=mix(.62,1.,sh); if(dist<18.&&max(abs(vP.x-uBlob[4].x),abs(vP.z-uBlob[4].z)*.55)<1.4){ float ao=1.; for(int i=0;i<5;i++){ vec3 d=uBlob[i].xyz-vP; float r=uBlob[i].w,h=max(d.y,0.); ao*=1.-.55*exp(-dot(d.xz,d.xz)/(r*r*(1.+h*h*9.))*1.4)/(1.+h*h*14.); } c*=ao; }
-  float nv=max(dot(N,V),0.),f1=1.-nv,f2=f1*f1,fr=.05+.70*f2*f2*f1; vec3 R=reflect(-V,N); c+=ambient(vP,vec3(R.x,max(R.y,.05),R.z),k)/PI*fr*.55; c+=uSunC[t]*sh*gs*pow(max(dot(normalize(vec3(R.x*.55,R.y,R.z)),normalize(vec3(L.x*.55,L.y,L.z))),0.),90.)*.16; // sky and sun lying on the glass
-  if(dist<22.){ vec3 b=(vec3(1.,.95,.9)+bow(x1)*.8)*.62; for(int i=0;i<4;i++){ vec4 q=uRip[i]; if(q.w>0.){ float g=(length((vP.xz-q.xy)*vec2(1.,.8))-.10-q.z*3.0)*9.; c+=b*q.w*exp(-g*g); } } } // rings of light where a hoof came down
-#ifndef LITE
-  if(dist<34.){ vec2 g=vec2(x*9.+vI.x*17.,s*6.),i=floor(g); float h=fract(sin(dot(i,vec2(12.9898,78.233)))*43758.5453); if(h>.90){ vec2 q=(fract(g)-.5-vec2(fract(h*71.)-.5,fract(h*131.)-.5)*.6)*vec2(1.,1.5); float tw=pow(max(sin(uTime*(2.+4.*fract(h*37.))+h*90.),0.),14.); c+=vec3(1.5,1.4,1.5)*tw*smoothstep(.16,.02,length(q))*smoothstep(34.,18.,dist)*1.6; } }
+float under(vec4 b){ vec3 d=b.xyz-vP; float h=max(d.y,0.); return 1.-.55*exp(-dot(d.xz,d.xz)/(b.w*b.w*(1.+h*h*9.))*1.4)/(1.+h*h*14.); }
+float ring(vec4 q){ float g=(length((vP.xz-q.xy)*vec2(1.,.8))-.10-q.z*3.0)*9.; return q.w*exp(-g*g); }
+void main(){ vec3 V=uCam-vP; float dist=length(V); V/=dist; float x=vQ.x,s=vQ.y,at=-vP.z; int k=int(dot(step(vec4(uSS[1],uSS[2],uSS[3],uSS[4]),vec4(at)),vec4(1.))+step(uSS[5],at)+.5),t=uST[k]; vec3 L=sunDir(t),N=normalize(vec3(.10*x,1.,0.));
+  float a=at-uSS[k],b=uSS[k+1]-at,gs=t==2||t==3?smoothstep(0.,9.,min(a,b)):1.; vec3 G=mix(uRibK[t],uRibK[uST[min(k+1,5)]],.5*(1.-smoothstep(0.,9.,b))); G=mix(G,uRibK[uST[max(k-1,0)]],k>0?.5*(1.-smoothstep(0.,9.,a)):0.); // the light of one place runs over into the next
+  vec2 w=vec2(x*.16+vI.x,s*.021); float n=texture(tCook,w-vec2(0.,uTime*.012)).g,f=texture(tCook,vec2(x*.62+vI.x,s*.009-uTime*.045)).r; float x1=x+(n-.5)*.10*smoothstep(60.,8.,dist); vec3 c=bow(x1*1.02),b1=bow(x1); float y=dot(c,vec3(.3,.6,.1)); c=mix(c,vec3(1.),.05+.09*smoothstep(.55,.95,f))*(.84+.42*n)*G; c*=1.+.16*(1.-y);
+  float sh=1.;
+#if RIB > 1
+  sh=shade(vP,N,t); c*=mix(.62,1.,sh);
 #endif
-  float e=(abs(x)-.955)/.030; c=mix(c,vec3(1.75,1.70,1.80)*G,exp(-e*e)*.50); if(min(vQ.z,vQ.w)<7.) c=mix(c,vec3(1.9,1.8,1.9)*G,min((exp(-vQ.z*1.5)+exp(-vQ.w*1.9))*.62,.85)); // a clear bright rim, brightest where a rainbow begins or ends
+#if RIB > 2
+  c*=under(uBlob[0])*under(uBlob[1])*under(uBlob[2])*under(uBlob[3])*under(uBlob[4]); // the shade under her hooves and her body
+#endif
+#if RIB > 3
+  float nv=max(dot(N,V),0.),f1=1.-nv,f2=f1*f1,fr=.05+.70*f2*f2*f1; vec3 R=reflect(-V,N); c+=ambient(vP,vec3(R.x,max(R.y,.05),R.z),k)/PI*fr*.55; c+=uSunC[t]*sh*gs*pow(max(dot(normalize(vec3(R.x*.55,R.y,R.z)),normalize(vec3(L.x*.55,L.y,L.z))),0.),90.)*.16; // sky and sun lying on the glass
+#endif
+#if RIB > 4
+  c+=(vec3(1.,.95,.9)+b1*.8)*.62*(ring(uRip[0])+ring(uRip[1])+ring(uRip[2])+ring(uRip[3])); // rings of light where a hoof came down
+#endif
+#if RIB > 5 && !defined(LITE)
+  { vec2 g=vec2(x*9.+vI.x*17.,s*6.),i=floor(g); float h=fract(sin(dot(i,vec2(12.9898,78.233)))*43758.5453); vec2 q=(fract(g)-.5-vec2(fract(h*71.)-.5,fract(h*131.)-.5)*.6)*vec2(1.,1.5); float tw=pow(max(sin(uTime*(2.+4.*fract(h*37.))+h*90.),0.),14.); c+=vec3(1.5,1.4,1.5)*step(.90,h)*tw*smoothstep(.16,.02,length(q))*smoothstep(34.,18.,dist)*1.6; }
+#endif
+  float e=(abs(x)-.955)/.030; c=mix(c,vec3(1.75,1.70,1.80)*G,exp(-e*e)*.50); c=mix(c,vec3(1.9,1.8,1.9)*G,min((exp(-vQ.z*1.5)+exp(-vQ.w*1.9))*.62,.85)); // a clear bright rim, brightest where a rainbow begins or ends
   o=vec4(c*vMi.a+vMi.rgb,gl_FragCoord.w); }`;
+export const RIB = 6; // how many steps there are
 export const auraVS = HEAD + `in vec3 position; in vec4 iA; in vec4 iB; uniform mat4 viewMatrix, projectionMatrix; uniform vec2 uRng;` + WORLD + FOG + `out vec4 vQ; out float vZ; void main(){ float x=position.x,a=position.z*(iA.w+1.2); vec3 P=vec3(iA.x+x*1.47,iA.y-.075-.10*(abs(x)-1.),iA.z-a+.6); float k=mist(P).a*(1.-smoothstep(uRng.x,uRng.y,length(P-uCam))); if(-P.z>uPast.x) k*=uPast.y; a+=iB.z; vQ=vec4(x,a,iB.w+1.2-a,k); vZ=P.z; gl_Position=projectionMatrix*(viewMatrix*vec4(P,1.)); }`;
 export const auraFS = HEAD + WORLD + `in vec4 vQ; in float vZ; uniform vec3 uRibK[5]; layout(location=0) out vec4 o; void main(){ float d=(abs(vQ.x)-1.)/.42; float a=pow(max(1.-d,0.),3.)*smoothstep(0.,1.2,vQ.y)*smoothstep(0.,1.2,vQ.z); o=vec4(bow(sign(vQ.x))*uRibK[uST[segAt(-vZ)]]*a*.42*vQ.w,0.); }`;
 // --- crystals: flat faces, light trapped inside ------------------------------------------------------------------------------------
