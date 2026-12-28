@@ -1,6 +1,8 @@
 // The list of games, in the order they appear on the front page. ITEMS are the things in the pictures, with their names.
 import next from './next.js';
-export const GAMES = [next];
+import missing from './missing.js';
+import odd from './odd.js';
+export const GAMES = [next, missing];
 export const ELSEWHERE = [{ id: 'ferry', name: 'Ferry', about: 'One more, quick look, make ten', href: '../../ferry/' }, { id: 'shop', name: 'Harbour Shop', about: 'Fetch things, or work the till', href: '../../shop/' }];
 import { NAMES } from './names.js';
 const cap = t => t[0].toUpperCase() + t.slice(1);
