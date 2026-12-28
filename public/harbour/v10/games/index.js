@@ -9,7 +9,8 @@ import size from './size.js';
 import shape from './shape.js';
 import sound from './sound.js';
 import feel from './feel.js';
-export const GAMES = [story, captain, next, missing, odd, fair, size, shape, sound, feel];
+import floors from './floors.js';
+export const GAMES = [story, captain, floors, next, missing, odd, fair, size, shape, sound, feel];
 export const ELSEWHERE = [{ id: 'ferry', name: 'Ferry', about: 'One more, quick look, make ten', href: '../../ferry/' }, { id: 'shop', name: 'Harbour Shop', about: 'Fetch things, or work the till', href: '../../shop/' }];
 import { NAMES } from './names.js';
 const CLEAR = { duck: 'a yellow duck', croissant: 'a tasty croissant', jug: 'a milk jug', book: 'some books', pear: 'some pears', ladder: 'a tall ladder' }; // the voice says these more clearly than the bare word
