@@ -26,7 +26,7 @@ export class UI {
   size(w, h) { this.w = w; this.h = h; this.spot = this.room = null; }
   coinSpot() { if (!this.spot) { const b = $('.count img').getBoundingClientRect(), s = this.stage.getBoundingClientRect(); this.spot = [b.left - s.left + b.width / 2, b.top - s.top + b.height / 2, b.width * .376]; } return this.spot; }
   progress(p) { p = Math.max(0, Math.min(1, p)); $('.rail').style.setProperty('--p', `${(p * 100).toFixed(1)}%`); if (p > .94) $('#loadsay').textContent = 'Brushing her mane'; }
-  trying() { $('#loadsay').textContent = 'Trying again with lighter graphics'; }
+  trying() { $('#loadsay').textContent = 'Going back to what works here'; }
   ready() { this.stage.classList.add('live'); }
   show(view, o = {}) {
     this.view = view; this.since = performance.now(); this.stage.dataset.view = view; this.spot = this.room = null;

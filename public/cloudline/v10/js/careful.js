@@ -6,7 +6,7 @@ export function slowly(r, after) {
   return (where, show, climb) => { // climb: a thing that is built up in steps, and what to call when a step has gone well
     const { render } = r; r.render = (scene, camera) => {
       const all = meshes(scene), one = (o, name) => { const to = r.getRenderTarget(); o.visible = true; render.call(r, scene, camera); o.visible = false; after(where, name); r.setRenderTarget(to); }; for (const o of all) o.visible = false;
-      try { for (const o of all) { if (climb && o === climb.thing) climb.steps.forEach((m, i) => { o.material = m; one(o, `${climb.name} ${i + 1}`); climb.good(i + 1); }); else one(o, tag(o.material)); } } finally { for (const o of all) o.visible = true; }
+      try { for (const o of all) { if (climb && o === climb.thing) for (let n = climb.from; n <= climb.to; n++) { o.material = climb.step(n); one(o, `${climb.name} ${n}`); climb.good(n); } else one(o, tag(o.material)); } } finally { for (const o of all) o.visible = true; }
     };
     try { show(); } finally { r.render = render; }
   };

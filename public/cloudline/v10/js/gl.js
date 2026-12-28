@@ -33,7 +33,7 @@ export async function ask3d(canvas, more = {}) {
 export const machine = () => `${[...UA.matchAll(/(?:OS|CriOS|FxiOS|EdgiOS|Version|Chrome|Firefox|Edg)[ /][\d._]+/g)].map(m => m[0].replaceAll('_', '.').replace('/', ' ')).join(', ')}. Screen ${screen.width} × ${screen.height} × ${+(+devicePixelRatio).toFixed(2)}.`;
 function reason(log, old, gpu) {
   const os = +(UA.match(/OS (\d+)_/) || [])[1] || 0, has = k => k in window, words = o => Object.entries(o).filter(([k]) => k !== 'has').map(([k, v]) => `${k} ${v}`).join(', '); let say, again = false;
-  if (has('WebGL2RenderingContext')) { say = APPLE ? `This ${IT} is not giving websites any 3D drawing at the moment. Turn the ${IT} off and on again, then come back here.` : 'This browser would not start 3D drawing just now. Close it completely, open it again and come back here.'; again = true; }
+  if (has('WebGL2RenderingContext')) { say = APPLE ? `3D drawing is stuck in this browser. Close it completely (swipe it away in the app switcher), open it again and come back here.` : 'This browser would not start 3D drawing just now. Close it completely, open it again and come back here.'; again = true; }
   else if (has('WebGLRenderingContext') || (os && os < 15)) say = APPLE ? `This ${IT} needs a newer system to play: version 15 or later. Look in Settings, General, Software Update.` : 'This browser is too old for the game’s 3D drawing (WebGL 2). An up-to-date Chrome, Safari, Edge or Firefox will run it.';
   else say = APPLE ? `3D drawing is switched off in this browser. On an ${IT} that is usually Lockdown Mode, which you can turn off for this site alone: in Safari, open the page menu beside the address, then Website Settings.` : '3D drawing (WebGL) is switched off in this browser. Turn on graphics acceleration in its settings, then reload the page.';
   return { say, again, about: `${machine()} WebGL 2: ${has('WebGL2RenderingContext') ? words(log) : 'missing'}. WebGL 1: ${has('WebGLRenderingContext') ? words(old) + (old.has ? ` (${old.has})` : '') : 'missing'}. WebGPU: ${gpu}.${has('WebAssembly') ? '' : ' No WebAssembly.'}${has('indexedDB') ? '' : ' No storage.'}`.slice(0, 480) };
@@ -48,21 +48,11 @@ export function pulse(r, THREE, sure) {
 export function arrived(canvas) {
   try { const k = document.createElement('canvas'), n = k.width = k.height = 12, x = k.getContext('2d', { willReadFrequently: true }); x.drawImage(canvas, 0, 0, n, n); const d = x.getImageData(0, 0, n, n).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 40 && d[i] + d[i + 1] + d[i + 2] > 24) lit++; return lit > 8; } catch { return true; }
 }
-// The levels of detail, lightest first. If the last start broke down, begin one level lower for a week. If the chip itself gave up, for three months
-const LADDER = ['low', 'medium', 'tablet', 'high', 'ultra'], below = t => LADDER[Math.max(0, LADDER.indexOf(t) - 1)];
-export const cautious = store => {
-  const was = store.get('opening', null), now = Date.now(); let cap = store.get('cap', null); if (!Array.isArray(cap) || now - cap[1] > (cap[2] || 7) * 864e5) cap = null;
-  if (LADDER.includes(was)) { cap = [below(was), now, 7]; store.set('cap', cap); } store.set('opening', null);
-  return tier => cap && LADDER.indexOf(cap[0]) < LADDER.indexOf(tier) ? cap[0] : tier;
-};
 // While the game loads, leave a note of its level. It goes when the picture has been seen, or when the page is left in the usual way: so one that is still there at the next start means that the page broke down
 export function note(store, tier) {
   let on = true; const see = () => { if (on) store.set('opening', document.hidden ? null : tier); }; see(); document.addEventListener('visibilitychange', see); addEventListener('pagehide', () => { if (on) store.set('opening', null); });
-  return (seen = true) => { on = false; store.set('opening', null); if (seen) try { sessionStorage.removeItem('again'); } catch { /* not kept */ } };
+  return (seen = true) => { on = false; store.set('opening', null); if (seen) try { sessionStorage.removeItem('tried'); } catch { /* not kept */ } };
 }
-// The chip has given up at this level: write down where, and start again a level lower, on whichever connection still works. Not for ever, though
-export const tries = () => { try { return +sessionStorage.getItem('again') || 0; } catch { return 9; } };
-export function again(store, tier, kind, where, days = 90) {
-  store.set('fell', [...(store.get('fell', null) || []), `${tier} ${kind}, ${where}`].slice(-6)); if (days) store.set('cap', [LADDER.indexOf(tier) > 1 ? 'medium' : 'low', Date.now(), days]); /* in big steps: there are only three connections to use up */ store.set('opening', null);
-  const n = tries(); try { sessionStorage.setItem('again', n + 1); } catch { /* not kept */ } return n < 4;
-}
+// How many times the page has just started itself again. An old count, from another day, means nothing
+export const tries = () => { try { const [n, t] = JSON.parse(sessionStorage.getItem('tried')); return Date.now() - t < 18e4 ? n : 0; } catch { return 0; } };
+export function retry() { const n = tries() + 1; try { sessionStorage.setItem('tried', JSON.stringify([n, Date.now()])); return n < 5; } catch { return false; } }

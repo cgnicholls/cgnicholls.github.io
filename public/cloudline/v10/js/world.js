@@ -8,6 +8,7 @@ import { fullTri } from './post.js';
 import { Flowers } from './flowers.js';
 import { forget } from './gpu.js';
 import { LANE, ROOF, PITCH, GAP, VALLEY, HALLS, CAVE, DUSK, VEIL, SUNS, LIGHT, hash, clamp, lerp, smooth } from './config.js';
+import { RIBS } from './knows.js';
 const V3 = THREE.Vector3, V4 = THREE.Vector4, h2 = (a, b) => hash((a * 7349 + b * 9151) | 0), SEA = -10, BED = 96, EDGES = [5, 10, 17, 26, 38, 55, 80, 115, 165, 240, 350]; // metres of scenery planted at a time; where the soft edges are split into twelve slices
 // clouds by place: colour of the morning sun on them, of the whole sky, of the evening sun; then how brightly a rainbow shines there
 const CLOUD = { A: [[3.50, 3.10, 2.58], [3.75, 3.36, 2.82], [.7, .6, 1.0], [.10, .05, .08], [1.5, 1.4, 1.42]], G: [[.90, 1.12, 1.50], [.98, 1.20, 1.60], [.45, .38, .75], [.92, .62, .98], [1.75, 1.62, 1.74]], B: [[0, 0, 0], [0, 0, 0], [.2, .2, .4], [4.6, 2.15, 1.05], [.4, .3, .25]], R: [[1.40, 1.38, 1.46], [1.46, 1.44, 1.52], [1.10, 1.06, 1.24], [1.42, 1.30, 1.40], [1.5, 1.46, 1.52]] };
@@ -32,7 +33,8 @@ export class World {
     this.sc = new THREE.Camera(); this.sc.matrixAutoUpdate = this.sc.matrixWorldAutoUpdate = false; this._turn = -1;
   }
   mat(vs, fs, o = {}, extra = {}, defs = {}) { defs = { FLAT: this.q.flat ?? 'flat', ...defs }; if (this.q.hq) defs = { HQ: 1, ...defs }; if (this.q.lite) defs = { LITE: 1, ...defs }; return new THREE.RawShaderMaterial({ glslVersion: THREE.GLSL3, vertexShader: vs, fragmentShader: fs, uniforms: { ...this.U, ...extra }, defines: defs, side: THREE.FrontSide, ...o }); }
-  ribbon(steps) { return this.mat(G.ribVS, G.ribFS, { side: THREE.DoubleSide }, this.lineR, { RIB: steps }); } // the rainbow, with only this many of its steps
+  // the rainbow, with only this many of its steps
+  ribbon(steps) { const side = THREE.DoubleSide, only = { RIB: steps }; return steps > 2 ? this.mat(G.ribVS, G.ribFS, { side }, this.lineR, only) : this.mat(G.ribVS0, G.ribFS0, { side, transparent: true, depthWrite: steps > 1, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }, this.lineR, only); }
   // one instanced mesh, shared by the picture and the sun's shadow pass. All of them live in one buffer, so a frame needs a single upload
   batch(geo, cap, mats, order = 0) {
     const g = new THREE.InstancedBufferGeometry(); g.index = geo.index; for (const k in geo.attributes) g.setAttribute(k, geo.attributes[k]); const D = this.inst.array, at = this.used * 8; this.used += cap; if (this.used * 8 > D.length) throw new Error('instance buffer too small');
@@ -55,7 +57,7 @@ export class World {
     { const p = g.mt.attributes.position; this.gems = Array.from({ length: 15 }, (_, i) => { const a = -2.3 + i * .325 + h2(i, 301) * .2, x = Math.sin(a) * (9.6 + h2(i, 302) * 6), y = 3.9 + Math.cos(a) * (8.6 + h2(i, 303) * 5); let z = 0, m = 1e9; for (let k = 0; k < p.count; k++) { const d = (p.getX(k) - x) ** 2 + (p.getY(k) - y) ** 2; if (d < m) { m = d; z = p.getZ(k); } } return [i, x, y, z + .1, a]; }); } // crystals that have broken through the mountain's face, each rooted in the rock
     // the rainbows
     const strip = (xs, n) => { const p = [], ix = [], m = xs.length; for (let j = 0; j <= n; j++) for (const x of xs) p.push(x, 0, j / n); for (let j = 0; j < n; j++) for (let i = 0; i < m - 1; i++) { if (Math.abs(xs[i]) >= 1 && Math.abs(xs[i + 1]) >= 1 && xs[i] < 0 !== xs[i + 1] < 0) continue; const a = j * m + i; ix.push(a, a + 1, a + m + 1, a, a + m + 1, a + m); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); o.setIndex(ix); return o; };
-    this.rib = this.batch(strip([-1, -.5, 0, .5, 1], 30), 48, { main: this.ribbon(G.RIB) }, -4); this.aura = this.batch(strip([-1.42, -1.2, -1, 1, 1.2, 1.42], 30), 48, { main: this.mat(G.auraVS, G.auraFS, { side: DS, ...add }, line) }, 44);
+    this.rib = this.batch(strip([-1, -.5, 0, .5, 1], 30), 48, { main: this.ribbon(RIBS) }, -4); this.aura = this.batch(strip([-1.42, -1.2, -1, 1, 1.2, 1.42], 30), 48, { main: this.mat(G.auraVS, G.auraFS, { side: DS, ...add }, line) }, 44);
     // layers: a few draws ordered far to near; each knows how far away it is, for the motion blur
     { const [o, solid] = [0, 1].map(z => { const p = [], ix = []; for (let j = 0; j <= 12; j++) for (let i = 0; i < 3; i++) { p.push(i / 2, j, z); if (j < 12 && i < 2) { const a = j * 3 + i; ix.push(a, a + 1, a + 4, a, a + 4, a + 3); } } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); o.setIndex(ix); return o; });
       this.cards = Array.from({ length: 12 }, (_, i) => { const m = this.mat(G.cardVS, G.cardFS, { side: DS, transparent: true, depthWrite: false, depthFunc: THREE.LessDepth, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ConstantAlphaFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, blendAlpha: .05 }), b = this.batch(o, [150, 150, 150, 140, 110, 90, 70, 50, 40, 32, 26, 24][i], { main: m }, 20 + i); b.mat = m; return b; });
