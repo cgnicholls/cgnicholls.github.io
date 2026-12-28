@@ -95,7 +95,7 @@ export function planVisit(s, only, day = today(), rnd = Math.random) {
   const got = new Set(); return q.map(k => { const x = sk(s, k), pool = lv => B.filter(b => b.skill === k && b.lv === lv && !got.has(b.id) && fits(b, st)); let lv = x.lv, p = pool(lv); while (!p.length && lv > 0) p = pool(--lv); if (!p.length) p = B.filter(b => b.skill === k && fits(b, st));
     const o = p.map(b => { const h = s.items[b.id]; return [!h ? 1 + rnd() : h[1] ? (h[2] < day ? rnd() * .9 : 1.5 + rnd()) : 2 + Math.max(0, 9 - (day - h[2])) / 5 + rnd(), b]; }).sort((a, b) => a[0] - b[0])[0][1]; got.add(o.id); return o.id; });
 }
-/** `ok`: right first time without the picture. Items keep [times met, missed last time, day]. */
+/** `ok`: right first time, however long she took. Items keep [times met, missed last time, day]. */
 export function record(s, id, ok, ms, given, day = today(), at = Date.now()) {
   const o = byId[id], x = sk(s, o.skill), out = { lamp: false, up: false }, name = o.skill + o.lv, L = s.lamps[name]; s.items[id] = [(s.items[id]?.[0] || 0) + 1, ok ? 0 : 1, day]; x.seen++; x.last.push(ok ? 1 : 0); if (x.last.length > 8) x.last.shift();
   if (ok && !L) s.lamps[name] = [day, 0]; else if (ok && !L[1] && day > L[0]) { L[1] = day; out.lamp = true; }

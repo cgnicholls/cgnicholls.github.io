@@ -18,6 +18,7 @@ export const hop = safe((t, i = 0) => { const f = hz(i); tone(f, t, .32, .16); t
 export const tap = safe(t => { tone(520, t, .05, .06, 'triangle', 300); });
 export const chime = safe(t => [0, 2, 4, 5].forEach((n, i) => { tone(hz(n + 2), t + i * .085, .7, .1); tone(hz(n + 2) * 2, t + i * .085, .4, .03); }));
 export const soft = safe(t => { tone(233, t, .22, .09); tone(196, t + .14, .34, .09); });
+export const flap = safe((t, up) => { tone(up ? 210 : 480, t, .20, .07, 'triangle', up ? 520 : 190); tone(up ? 900 : 700, t + (up ? .16 : .19), .05, .04, 'triangle'); });
 export const lamp = safe(t => { [1568, 2093, 2637].forEach((f, i) => tone(f, t + i * .07, 1.3, .05)); });
 export const horn = safe((t, d = .7) => { const f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'lowpass'; f.frequency.value = 760; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.12, t + .07); g.gain.setValueAtTime(.12, t + d - .12); g.gain.linearRampToValueAtTime(0, t + d); for (const h of [155.6, 196, 233.1, 155.9]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.setValueAtTime(h * .97, t); o.frequency.linearRampToValueAtTime(h, t + .08); o.connect(f); o.start(t); o.stop(t + d + .05); } f.connect(g).connect(out); });
 export const loadVoice = () => lines ??= fetch('./assets/voice.json').then(r => r.json()).catch(() => ({}));

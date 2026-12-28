@@ -80,3 +80,7 @@ h2{font-size:clamp(28px,calc(var(--s)*4),46px);line-height:1.1;text-align:center
 @media(max-height:520px){#sum{font-size:38px}#ask{font-size:17px;min-height:1.7em;padding-bottom:.6em}#sign{padding-top:14px}#title{grid-template-columns:auto;gap:6px;top:4px}h1{font-size:64px}.sheet{gap:8px;padding:14px 24px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01s!important}}
 @media(orientation:portrait){:root{--s:min(1.42vw,1vh)}#title{width:min(94vw,640px)}}
+/* a little captain's two games, and the eye for another look */
+#games{display:flex;gap:8px;justify-content:center;padding:6px;border-radius:20px;background:#08323a99}#games button{min-height:52px;padding:4px 18px 7px;border-radius:14px;font-size:20px;font-weight:700;color:#fff}#games .now{background:var(--cream);color:var(--teal);box-shadow:0 4px 0 #a98a55}
+#peekB{position:absolute;right:calc(env(safe-area-inset-right,0px) + 16px);top:44%;width:84px;height:84px;padding:0;border-radius:50%;display:grid;place-items:center;z-index:2}#peekB svg{width:52px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}#peekB.off{opacity:.4}[data-at]:not([data-at=play]) #peekB{display:none}
+@media(max-width:560px){#games button{font-size:16px;padding-inline:12px}#peekB{width:66px;height:66px}}

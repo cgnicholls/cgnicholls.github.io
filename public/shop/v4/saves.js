@@ -36,6 +36,7 @@ export async function pull() {
     if (json === null) { sent[id] = null; all.gone[id] = 1; if (all.kids[id]) { delete all.kids[id]; fresh_ = true; } continue; }
     sent[id] = json; if (all.gone[id]) continue;
     try { const far = JSON.parse(json), was = all.kids[id], now = was ? merge(was, far) : far; if (!was || pack(now) !== pack(was)) { all.kids[id] = now; fresh_ = true; } } catch {} }
+  { const by = {}; for (const id of Object.keys(all.kids).filter(good).sort()) { const k = all.kids[id], n = (k.mode || '') + k.name.trim().toLowerCase(), first = by[n]; if (!first) { by[n] = id; continue; } all.kids[first] = { ...merge(all.kids[first], k), name: all.kids[first].name }; if (all.who === id) all.who = first; delete all.kids[id]; all.gone[id] = 1; fresh_ = true; } } // two records of one child become one
   if (!all.kids[all.who]) { const last = k => k.log.at(-1)?.[0] || 0; all.who = Object.keys(all.kids).sort((a, b) => last(all.kids[b]) - last(all.kids[a]))[0] || null; fresh_ = true; }
   if (fresh_) news(); await push();
 }

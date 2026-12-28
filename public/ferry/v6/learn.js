@@ -86,10 +86,12 @@ export function merge(a, b) {
   const facts = { ...o.facts }, lv = { ...o.lv };
   for (const [k, f] of Object.entries(n.facts)) { const g = facts[k], w = g && g.seen > f.seen ? g : f; facts[k] = { ...w, lamp: f.lamp && g?.lamp ? Math.min(f.lamp, g.lamp) : f.lamp || g?.lamp || 0 }; }
   for (const [k, l] of Object.entries(n.lv)) lv[k] = lv[k]?.done ? { ...l, done: 1 } : l;
-  return { ...n, facts, lv, log, open: Math.max(a.open, b.open), trips: Math.max(a.trips, b.trips) };
+  const look = a.look && b.look ? merge(a.look, b.look) : a.look || b.look, end = x => Math.max(last(x), x.look ? last(x.look) : 0), play = (end(b) > end(a) ? b : a).play;
+  return { ...n, ...(look && { look }), ...(play && { play }), facts, lv, log, open: Math.max(a.open, b.open), trips: Math.max(a.trips, b.trips) };
 }
-export const friends = s => FRIENDS.slice(0, Math.min(FRIENDS.length, 3 + Object.values(s.lv).filter(l => l.done).length));
-export const lamps = s => Object.values(s.facts).filter(f => f.lamp).length, hung = s => Object.values(s.facts).filter(f => f.box || f.lamp).length;
+const both = (s, k) => [...Object.values(s[k]), ...Object.values(s.look?.[k] || {})]; // a little captain has two games
+export const friends = s => FRIENDS.slice(0, Math.min(FRIENDS.length, 3 + both(s, 'lv').filter(l => l.done).length));
+export const lamps = s => both(s, 'facts').filter(f => f.lamp).length, hung = s => both(s, 'facts').filter(f => f.box || f.lamp).length;
 export const progress = (s, i) => { const L = s.lv[i]; if (!L) return 0; if (L.done) return 1; const sum = a => (a || []).reduce((x, y) => x + y, 0); return Math.min(.95, (L.sup ? .2 : 0) + sum(L.last) * .05 + Math.min(3, sum(L.mist)) * .12); };
 /** The make-ten steps for a sum. */
 export function steps(f) {
