@@ -3,7 +3,9 @@ import next from './next.js';
 import missing from './missing.js';
 import odd from './odd.js';
 import story from './story.js';
-export const GAMES = [story, next, missing, odd];
+import captain from './captain.js';
+import fair from './fair.js';
+export const GAMES = [story, captain, next, missing, odd, fair];
 export const ELSEWHERE = [{ id: 'ferry', name: 'Ferry', about: 'One more, quick look, make ten', href: '../../ferry/' }, { id: 'shop', name: 'Harbour Shop', about: 'Fetch things, or work the till', href: '../../shop/' }];
 import { NAMES } from './names.js';
 const CLEAR = { duck: 'a yellow duck', croissant: 'a tasty croissant', jug: 'a milk jug', book: 'some books', pear: 'some pears', ladder: 'a tall ladder' }; // the voice says these more clearly than the bare word
