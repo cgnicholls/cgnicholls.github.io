@@ -33,7 +33,7 @@ export class UI {
     if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur();
   }
   status() { const t = this.on.rate ? this.on.rate() : ''; for (const p of document.querySelectorAll('.rate')) { p.textContent = t; p.hidden = !t; } }
-  fail(msg, again) { this.show('fail'); $('#oops').textContent = msg; $('.fail .row').hidden = !again; $('.fail .row').style.display = again ? '' : 'none'; }
+  fail(msg, again, about = '') { this.show('fail'); $('#oops').textContent = msg; $('#about').textContent = about; $('#about').hidden = !about; $('.fail .row').hidden = !again; $('.fail .row').style.display = again ? '' : 'none'; }
   coins(n, quiet) { if (n === this.n) return; this.n = n; $('#coins').textContent = nf.format(n); this.spot = this.spot && String(n).length === this.len ? this.spot : null; this.len = String(n).length; if (quiet) return; const c = $('.count'); c.classList.remove('hit'); void c.offsetWidth; c.classList.add('hit'); }
   hearts(n, what) { const h = $('.hearts'); if (!what) { h.hidden = !n; } [...h.children].forEach((e, i) => { e.className = i < n ? (what === 'won' && i === n - 1 ? 'now' : '') : 'gone'; if (what === 'lost' && i === n) e.className = 'gone now'; }); }
   distance(s) { const d = Math.max(0, Math.floor(s / 5) * 5); if (d !== this.d) { this.d = d; $('#far').textContent = nf.format(d); } }
