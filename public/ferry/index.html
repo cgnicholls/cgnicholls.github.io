@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <title>Ferry</title>
 <!-- Unlisted on purpose: nothing else on the site links here, and search engines are asked to leave it out.
-     The game's own files are in v6/. To release a change, give that folder the next number, so that no browser
+     The game's own files are in v7/. To release a change, give that folder the next number, so that no browser
      ever mixes old files with new ones.
      There is no private data here. Guests' sums stay in their own browser until they close the page. -->
-<base href="v6/">
+<base href="v7/">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eOa9gD1hqVcsf7rqro3lxVYrW9G88VJZH5C9O34wQQk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://game-saves-production.up.railway.app; base-uri 'self'; form-action 'none'">
 <meta name="description" content="Fill two ten-seat ferries with furry passengers and learn to add and take away by making ten. Plays in the browser, made for an iPad.">
 <meta name="robots" content="noindex">
@@ -43,6 +43,7 @@
 <div id="keys" role="group" aria-label="Numbers"></div>
 <button id="peekB" class="wood" hidden aria-label="Look again"><svg viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
 
+<style>#allG{display:none;text-decoration:none}[data-at=title] #allG{display:grid}</style><a class="round" id="allG" style="left:calc(env(safe-area-inset-left,0px) + 16px);z-index:30" href="../../harbour/" aria-label="All the games"><svg viewBox="0 0 24 24"><path d="M4.5 4.5h6v6h-6zM13.5 4.5h6v6h-6zM4.5 13.5h6v6h-6zM13.5 13.5h6v6h-6z"/></svg></a>
 <section class="panel" id="title"><h1>Ferry</h1><div id="crew" role="group" aria-label="Who is sailing"></div><p id="nextL"></p><button class="go" id="goB" data-go="sail">All aboard!</button><div id="games" role="group" aria-label="Which game"></div><div class="pair"><button class="wood" data-go="board">Crossings</button><button class="wood" id="whoB" data-go="who">Who’s playing?</button></div><p id="lampL"></p></section>
 <button id="grownB" aria-label="Grown-ups: press and hold">Grown-ups<small>press and hold</small></button>
 
