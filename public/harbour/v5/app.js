@@ -59,7 +59,7 @@ async function choose(list, right, o = {}) {
     if (yes(it)) { list.forEach(i => i.cls('glow', false)); S.chime(); it.hop(); return { ok: !miss, ms, given, it }; }
     miss++; S.soft(); it.wob(); if (o.wrong) await o.wrong(it, miss); if (miss > 1 || o.fade) it.cls('dim'); if (miss > 2) list.find(yes)?.cls('glow'); if (!o.wrong) talk(pick(['c.not0', 'c.not1']), ...again); fresh(); }
 }
-const h = { S, get T() { return T; }, get P() { return P; }, get s() { return s; }, get level() { return trip?.q?.lv ?? 0; }, el, pic, item, box, row, wipe, pick, rnd, shuffle, wait, move, ease, ask, write, talk, sayWait, choose, next, post, fresh, tapOn, person, nobody, trot, jump, quiet, NAMES, KINDS, clock: () => clock, folk, things, lead: p => { talker = p; }, get x2s() { return x => T.w / 2 + x * s; }, get s2x() { return x => (x - T.w / 2) / s; } };
+const h = { S, still: () => { again = []; }, get T() { return T; }, get P() { return P; }, get s() { return s; }, get level() { return trip?.q?.lv ?? 0; }, el, pic, item, box, row, wipe, pick, rnd, shuffle, wait, move, ease, ask, write, talk, sayWait, choose, next, post, fresh, tapOn, person, nobody, trot, jump, quiet, NAMES, KINDS, clock: () => clock, folk, things, lead: p => { talker = p; }, get x2s() { return x => T.w / 2 + x * s; }, get s2x() { return x => (x - T.w / 2) / s; } };
 
 // ---------- one trip through a game ----------
 const show = a => { document.body.dataset.at = a; for (const p of document.querySelectorAll('.panel')) p.inert = p.id !== a; $('harbour').inert = a !== 'home'; }, nn = (n, a, b = a + 's') => `${n} ${n === 1 ? a : b}`;
