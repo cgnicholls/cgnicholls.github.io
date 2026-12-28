@@ -3,6 +3,7 @@ let ctx, out, sea, voice, lines, now, muted = false; const cache = {};
 const env = (g, t, a, peak, d) => { g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d); };
 export function wake() {
   try {
+    if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; // or an iPad in silent mode plays nothing
     if (!ctx) { ctx = new (window.AudioContext || window.webkitAudioContext)(); out = ctx.createGain(); out.connect(ctx.destination); voice = ctx.createGain(); voice.gain.value = 1.25; voice.connect(out);
       const n = ctx.sampleRate * 4, b = ctx.createBuffer(1, n, ctx.sampleRate), d = b.getChannelData(0); let l = 0; for (let i = 0; i < n; i++) { l = l * .985 + (Math.random() * 2 - 1) * .1; d[i] = l; } for (let i = 0; i < 4000; i++) { const k = i / 4000; d[i] = d[i] * k + d[n - 4000 + i] * (1 - k); }
       const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.loopEnd = (n - 4000) / ctx.sampleRate; const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 620; sea = ctx.createGain(); sea.gain.value = .05; const lfo = ctx.createOscillator(), lg = ctx.createGain(); lfo.frequency.value = .17; lg.gain.value = .022; lfo.connect(lg).connect(sea.gain); lfo.start(); s.connect(f).connect(sea).connect(out); s.start(); mute(muted); }
@@ -27,7 +28,3 @@ export async function say(k) {
   try { const b = cache[k] ??= await ctx.decodeAudioData(Uint8Array.from(atob(L[k]), c => c.charCodeAt(0)).buffer); hush(); const s = ctx.createBufferSource(); s.buffer = b; s.connect(voice); now = s; await new Promise(r => { s.onended = r; s.start(); setTimeout(r, b.duration * 1000 + 250); }); } catch {}
 }
 addEventListener('visibilitychange', () => { if (ctx) document.hidden ? ctx.suspend() : ctx.resume(); });
-export const bell = safe(t => { for (const [f, v, d] of [[2093, .13, 1.5], [4210, .05, .8], [5890, .03, .5], [2101, .07, 1.6]]) tone(f, t, d, v); });
-export const coin = safe(t => { tone(1976, t, .1, .07); tone(2637, t + .08, .5, .08); });
-export const key = safe(t => { tone(520, t, .05, .05, 'triangle'); tone(180, t, .04, .08, 'triangle'); });
-export const clink = safe(t => { tone(3100 + Math.random() * 500, t, .16, .05); tone(4700 + Math.random() * 600, t + .02, .22, .03); });

@@ -19,9 +19,9 @@ export async function makeWorld(canvas, onProgress, opts = {}) {
     ...['luggage', 'buoy', 'ring'].flatMap(n => [json(n), pic(n + '_col.jpg', { srgb: 1, flip: 1 })]), pic('island.webp', { srgb: 1, flip: 1 }).catch(() => null), ...['cloud_bank', 'cloud_wisp'].map(n => pic(n + '.webp', { flip: 1, an: 2 }).then(t => { t.wrapS = T.RepeatWrapping; return t; }))]);
 
   // ---------- light ----------
-  { const b = new Uint8Array(bytes(sky.d)), n = sky.w * sky.h, f = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) { const e = 2 ** (b[i * 4 + 3] - 128) / 255; const y = sky.h - 1 - (i / sky.w | 0), k = (y * sky.w + i % sky.w) * 4; f[k] = b[i * 4] * e; f[k + 1] = b[i * 4 + 1] * e; f[k + 2] = b[i * 4 + 2] * e; f[k + 3] = 1; }
-    const t = new T.DataTexture(f, sky.w, sky.h, T.RGBAFormat, T.FloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.colorSpace = T.LinearSRGBColorSpace; t.needsUpdate = true;
+  { const b = new Uint8Array(bytes(sky.d)), n = sky.w * sky.h, f = new Uint16Array(n * 4), H = v => T.DataUtils.toHalfFloat(Math.min(v, 65000)); // half floats: iPads can't smooth full ones, and read them as black
+    for (let i = 0; i < n; i++) { const e = 2 ** (b[i * 4 + 3] - 128) / 255; const y = sky.h - 1 - (i / sky.w | 0), k = (y * sky.w + i % sky.w) * 4; f[k] = H(b[i * 4] * e); f[k + 1] = H(b[i * 4 + 1] * e); f[k + 2] = H(b[i * 4 + 2] * e); f[k + 3] = H(1); }
+    const t = new T.DataTexture(f, sky.w, sky.h, T.RGBAFormat, T.HalfFloatType); t.mapping = T.EquirectangularReflectionMapping; t.minFilter = t.magFilter = T.LinearFilter; t.colorSpace = T.LinearSRGBColorSpace; t.needsUpdate = true;
     const g = new T.PMREMGenerator(renderer); scene.environment = g.fromEquirectangular(t).texture; scene.environmentIntensity = 1.25; g.dispose(); }
   const sun = new T.DirectionalLight('#ffdcae', 3.5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -.0006; sun.shadow.normalBias = .018; sun.shadow.radius = 3.5;
   scene.add(sun, sun.target);
