@@ -19,7 +19,7 @@ import { LANE, ROOF, PITCH, SUNS, VALLEY, HALLS, CAVE, DUSK, VEIL, clamp, lerp, 
 
 const store = { get(k, d) { try { const v = localStorage.getItem('cloudline.' + k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem('cloudline.' + k, JSON.stringify(v)); } catch { /* private mode: nothing is kept */ } } };
 const query = new URLSearchParams(location.search), ipad = navigator.maxTouchPoints > 1 && /mac|ipad/i.test(navigator.platform || ''), coarse = matchMedia('(pointer: coarse)').matches || ipad, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const V3 = THREE.Vector3, V2 = THREE.Vector2, stage = document.getElementById('stage'), canvas = document.getElementById('view');
+const V3 = THREE.Vector3, V2 = THREE.Vector2, stage = document.getElementById('stage'); let canvas = document.getElementById('view');
 const ui = new UI({ coarse }), sound = new Sound();
 
 // --- how much this machine can draw ------------------------------------------------------------------------
@@ -256,7 +256,7 @@ function measure() {
 let LIGHTER = false, fell = false; // is there a lighter picture to fall back on? Has the device thrown the pictures away?
 async function boot() {
   const lighter = cautious(store);
-  const { gl, say, again, about } = await ask3d(canvas, query.has('keep') ? { preserveDrawingBuffer: true } : {}); if (!gl) { ui.fail(say, again, about); return; }
+  const got = await ask3d(canvas, query.has('keep') ? { preserveDrawingBuffer: true } : {}), { gl } = got; if (!gl) { ui.fail(got.say, got.again, got.about); return; } canvas = got.canvas;
   try { r = new THREE.WebGLRenderer({ canvas, context: gl, antialias: false, depth: false, stencil: false, alpha: false }); } catch (e) { console.error(e); ui.fail('The game could not start its 3D drawing in this browser.', true, String(e && e.message)); return; }
   if (!gl.getExtension('EXT_color_buffer_float') && !gl.getExtension('EXT_color_buffer_half_float')) { ui.fail('This game needs a graphics feature (floating-point drawing) that this device does not have. A newer phone or computer will run it.'); return; }
   r.setPixelRatio(1); r.outputColorSpace = THREE.LinearSRGBColorSpace; r.autoClear = false; r.setClearColor(0, 0); r.debug.checkShaderErrors = query.has('debug'); canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); if (state === 'play' && !dead) pause(true); state = 'load'; fell = true; if (!query.has('q')) store.set('opening', tier); if (!window.ready && LIGHTER) { ui.reload(); return; } ui.fail('The graphics were reset by your device. Reload the page to carry on.', true); });
