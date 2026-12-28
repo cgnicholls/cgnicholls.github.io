@@ -1,0 +1,17 @@
+// Small things that fly off: spray from the wet roofs, dust and sparks when a run ends, a glint as a coin is taken.
+import * as THREE from '../lib/three.module.min.js';
+import * as G from './glsl.js';
+import { ROOF } from './config.js';
+const VS = G.HEAD + `in vec3 position; in vec4 iA; in vec4 iB; uniform mat4 viewMatrix, projectionMatrix; out vec2 v; out vec3 vP; flat out vec4 vB; void main(){ float a=iB.y*6.283,c=cos(a),s=sin(a); v=position.xy; vec4 p=viewMatrix*vec4(iA.xyz,1.); p.xy+=mat2(c,s,-s,c)*(v*vec2(1.,.8))*iA.w; vP=iA.xyz; vB=iB; gl_Position=projectionMatrix*p; }`;
+const FS = G.HEAD + G.WORLD + G.VOLUME + G.FOG + `in vec2 v; in vec3 vP; flat in vec4 vB; layout(location=0) out vec4 o;
+float n2(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); vec4 h=fract(sin(vec4(0.,1.,57.,58.)+i.x+i.y*57.)*43758.5453); return mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y); }
+void main(){ float r=length(v); if(r>1.) discard; float n=n2(v*2.3+vB.y*37.)*.6+n2(v*5.1-vB.y*19.)*.4; float a=smoothstep(1.,.15,r+(n-.5)*.7)*vB.x; if(a<.004) discard; float w; int nx; int k=segAt(-vP.z,w,nx); vec3 q=vec3(vP.x,max(vP.y,${(ROOF + .5).toFixed(2)}),vP.z); vec3 E=ambient(q,vec3(0.,1.,0.),k,nx,w)*.6+ambient(q,vec3(0.,0.,1.),k,nx,w)*.4; vec3 L=E*vB.z/PI; if(uST[k]==3) L+=uSunCol*.05*vB.z; o=vec4(fog(L,vP,false),a); }`;
+export class Fx {
+  constructor(world) { this.w = world; this.p = []; this.b = world.batch(new THREE.PlaneGeometry(2, 2), 190, { main: world.mat(VS, FS, { transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor }) }, 35); world.fx = this; }
+  clear() { this.p.length = 0; }
+  add(o) { if (this.p.length < 190) this.p.push({ t: 0, g: 6, drag: 2.2, grow: 1.6, a: .3, c: .5, ...o }); }
+spray(x, y, s, u, n, k = 1) { const R = Math.random; for (let i = 0; i < n; i++) { const m = R() < .22; this.add({ x: x + (R() - .5) * .36, y: y + R() * .05, s: s + (R() - .5) * .34, vx: (R() - .5) * 3.2 * k, vy: (.4 + R() * 1.9) * k, vs: u * (.30 + R() * .5), life: m ? .30 + R() * .22 : .16 + R() * .22, size: m ? .06 + R() * .07 * k : .008 + R() * .016, grow: m ? 2.2 : .2, a: m ? .05 + R() * .06 : .30 + R() * .35, c: m ? .42 : .62, g: m ? 1.5 : 7, sd: R() }); } }
+  burst(x, y, s, u, metal) { const R = Math.random; for (let i = 0; i < 20; i++) this.add({ x: x + (R() - .5) * 1.2, y: y + R() * .9, s: s + (R() - .5) * .3, vx: (R() - .5) * 4, vy: R() * 2.4, vs: u * (R() * .3 - .06), life: .7 + R() * .9, size: .12 + R() * .2, grow: 2.6, a: .20, c: .42, g: .6, drag: 3, sd: R() }); if (metal) for (let i = 0; i < 26; i++) this.add({ spark: 1, x: x + (R() - .5) * .9, y: y + .4 + R() * .6, s, vx: (R() - .5) * 9, vy: 1 + R() * 5, vs: u * (R() * .45 - .1), life: .35 + R() * .7, size: .035 + R() * .04, g: 14, drag: .6, sd: R() }); }
+  step(dt) { for (let i = this.p.length - 1; i >= 0; i--) { const p = this.p[i]; p.t += dt; if (p.t > p.life) { this.p.splice(i, 1); continue; } const d = Math.exp(-p.drag * dt); p.vx *= d; p.vs *= d; p.vy = p.vy * d - p.g * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.s += p.vs * dt; if (p.y < ROOF + .02 && p.vy < 0) { p.y = ROOF + .02; p.vy *= p.spark ? -.4 : 0; } } }
+  draw(o) { for (const p of this.p) { const k = p.t / p.life, z = -(p.s - o); if (p.spark) this.w.glow.add(p.x, p.y, z, p.size * 1.15, 13 * (1 - k), 6 * (1 - k) ** 1.5, 1.5 * (1 - k) ** 2, 1.4); else this.b.add(p.x, p.y, z, p.size * (1 + p.grow * k), p.a * (1 - k) * Math.min(1, k * 9), p.sd, p.c, 0); } }
+}
