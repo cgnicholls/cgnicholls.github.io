@@ -67,6 +67,7 @@ export class Sound {
     else if (e === 'switch') this.play('switch' + two(), { g: .38, r: j(.96, 1.07), pan: p.d * .25 }); else if (e === 'edge') this.play('step2', { g: .25, r: .8, pan: p.d * .3 });
     else if (e === 'coin') this.play('coin', { g: .15, r: 2 ** (SCALE[Math.min(p.n || 0, SCALE.length - 1)] / 12) * .5 }); else if (e === 'clear') this.play('over', { g: p.type === 'low' ? .50 : .23, r: p.type === 'low' ? j(.85, .95) : j(1.05, 1.2), pan: p.x * .2 });
     else if (e === 'bump') { this.play('bump', { g: .72 }); this.play('nicker', { g: .34, r: 1.12, at: .30 }); } else if (e === 'heart') this.play('heart', { to: 'ui', g: .62 });
+    else if (e === 'tap') this.play('tap', { to: 'ui', g: .45 }); else if (e === 'try') { this.play('coin', { to: 'ui', g: .22, r: 2 ** (SCALE[Math.floor(Math.random() * 5)] / 12) * .5 }); this.play('switch' + two(), { g: .16, r: 1.2 }); } else if (e === 'buy') { this.play('best', { to: 'ui', g: .62 }); this.play('nicker', { g: .42, r: 1.08, at: .55 }); }
     else if (e === 'crash') { this.muf = .06; if (p.why === 'fall') this.play('fall', { g: .75 }); else { this.play('crash', { g: .9 }); this.play('thud', { g: .5, at: .34, r: .95 }); this.play('snort', { g: .40, at: .85, r: .95 }); } } else if (e === 'thicket') this.play('thicket', { g: .75 }); else if (e === 'over') this.play(p.record ? 'best' : 'done', { to: 'ui', g: .75, at: .1 });
   }
   // every change is queued in the audio engine, so send only those that can be heard
