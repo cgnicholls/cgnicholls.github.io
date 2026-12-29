@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Hare Today</title>
+<!-- Unlisted on purpose: nothing else on the site links here, and search engines are asked to leave it out.
+     The game's own files are in v1/. To release a change, give that folder the next number and change every
+     "v1" in this page, keep.js and sound.js to match, so that no browser ever mixes old files with new ones. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">
+<meta name="description" content="A clockwork porcelain hare gallops over floating chalk downs. Every dash flips day and night, coloured ground is only solid in its own half of the day, and each hour is harder than the last. Plays in the browser.">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#cc3d38">
+<link rel="canonical" href="https://cgnicholls.github.io/haretoday/">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Hare Today">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta property="og:title" content="Hare Today">
+<meta property="og:description" content="A clockwork porcelain hare gallops over floating chalk downs. Every dash flips day and night, coloured ground is only solid in its own half of the day, and each hour is harder than the last. Plays in the browser.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://cgnicholls.github.io/haretoday/">
+<meta property="og:image" content="https://cgnicholls.github.io/haretoday/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A white porcelain hare with a winding key and a red ribbon, dashing from day into night">
+<meta name="twitter:card" content="summary_large_image">
+
+<style>
+@font-face{font-family:"Grenze Gotisch";src:url(v1/grenze-gotisch.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Grenze;src:url(v1/grenze-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Grenze;src:url(v1/grenze-600.woff2) format("woff2");font-weight:600;font-display:swap}
+:root{color-scheme:dark;--ink:#fff8ea;--night:#052a33;--red:#b8142c;--gold:#ffcb4d;--mint:#a9f3dc}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;overflow:hidden;background:#d9503f;color:var(--ink);font:500 18px/1.4 Grenze,Georgia,serif;overscroll-behavior:none}
+body{position:fixed;inset:0;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+h1,h2,.num{font-family:"Grenze Gotisch",Grenze,Georgia,serif;font-weight:800;line-height:.9;margin:0;text-wrap:balance}
+p{margin:0;text-wrap:pretty}
+button{font:600 20px/1 Grenze,Georgia,serif;min-height:52px;padding:0 24px;border-radius:26px;border:2px solid #fff8ea;background:#2a0d18b0;color:var(--ink);cursor:pointer;touch-action:manipulation}
+button.go{background:var(--ink);color:#5a1024;font-size:24px;min-height:60px;padding:0 38px;border-radius:30px}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+button:active{transform:translateY(2px)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<style>
+/* Opened from its home-screen icon, the game reaches the very edges. On iPhones 100% can fall short there; 100vh does not. */
+@media (display-mode: standalone), (display-mode: fullscreen) { html, body { height: 100vh; } }
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<canvas id="world" aria-label="Hare Today, a running game. Space jumps, X dashes."></canvas>
+
+<style>
+#hud{position:absolute;inset:0;pointer-events:none;padding:max(12px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 0 max(16px,env(safe-area-inset-left));text-shadow:0 1px 0 #3a0c1a99,0 0 14px #3a0c1a66}
+#hud .top{display:flex;align-items:flex-start;gap:14px}
+#score{font-size:clamp(40px,7vmin,64px);font-variant-numeric:tabular-nums}
+#day{font-size:19px}
+#mult{font-size:34px;margin-top:24px;color:var(--gold)}
+#tools{margin-left:auto;display:flex;gap:8px;pointer-events:auto}
+#tools button{width:48px;min-height:48px;padding:0;border-width:1.5px;border-radius:50%;display:grid;place-items:center}
+#tools svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+#chain{height:30px;font-size:24px;transition:opacity .2s}
+#chain i{display:block;height:4px;width:120px;border-radius:2px;background:#fff8ea40;margin-top:3px;overflow:hidden}
+#chain b{display:block;height:100%;background:var(--ink);transform-origin:0 50%}
+#hint{position:absolute;left:0;right:0;bottom:max(17%,96px);text-align:center;padding:0 24px;font:700 clamp(26px,5vmin,40px)/1.05 "Grenze Gotisch",Grenze,serif;transition:opacity .25s;opacity:0}
+@media (orientation:landscape){#hint{bottom:auto;top:max(20%,84px)}}
+#hint small{display:block;font:500 18px/1.35 Grenze,serif;margin-top:6px}
+#hour{position:absolute;left:0;right:0;top:27%;text-align:center;font-size:clamp(50px,12vmin,104px);opacity:0;pointer-events:none}
+#hour.ring{animation:ring 2.4s ease-out}
+@keyframes ring{0%{opacity:0;transform:scale(1.5)}12%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+@media (prefers-reduced-motion:reduce){#hour.ring{animation:ring 2.4s!important}}
+#pads{position:absolute;left:0;right:0;bottom:max(20px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 10%;font:700 25px/1 "Grenze Gotisch",Grenze,serif;opacity:0;transition:opacity .4s}
+</style>
+<div id="hud" hidden>
+  <div class="top">
+    <div><div id="day">Today</div><div id="score" class="num">0</div></div>
+    <div id="mult" class="num"></div>
+    <div id="tools">
+      <button id="mute" aria-label="Sound"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.500 9.5z"/><path id="waves" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/></svg></button>
+      <button id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+    </div>
+  </div>
+  <div id="chain" style="opacity:0"><span></span><i><b></b></i></div>
+  <div id="hour" class="num" aria-live="polite"></div>
+  <div id="hint" role="status"></div>
+  <div id="pads"><span>Jump</span><span>Dash</span></div>
+</div>
+
+<style>
+.screen{position:absolute;inset:0;display:flex;flex-direction:column;padding:max(26px,env(safe-area-inset-top)) max(24px,env(safe-area-inset-right)) max(26px,env(safe-area-inset-bottom)) max(24px,env(safe-area-inset-left));pointer-events:none}
+.screen button{pointer-events:auto}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+#menu{justify-content:space-between;background:linear-gradient(to top,#22060fe6,#22060f99 22%,#22060f00 46%)}
+@media (orientation:portrait){#menu{background:linear-gradient(to top,#22060ff2,#22060fc4 34%,#22060f00 58%)}}
+#menu h1{font-size:clamp(64px,17vmin,150px);text-shadow:0 3px 0 #7a1730,0 0 40px #7a173066}
+#menu .sub{font-size:clamp(20px,3.4vmin,28px);margin-top:10px;max-width:24ch;text-shadow:0 1px 10px #7a1730}
+#menu .foot{display:grid;gap:14px}
+#menu .how{font-size:17px;max-width:62ch}
+#best{font-size:17px}
+@media (max-height:460px){#menu h1{font-size:60px}#menu .sub{margin-top:4px;font-size:19px}#menu .how{display:none}}
+</style>
+<section id="menu" class="screen">
+  <div>
+    <h1>Hare Today</h1>
+    <p class="sub">Gone tomorrow. Mended with gold the day after.</p>
+  </div>
+  <div class="foot">
+    <p class="how" id="how"></p>
+    <div class="row"><button class="go" id="play">Run</button><button id="daily">Today’s course</button><button id="practise">Practise</button><button id="tunes">Music</button></div>
+    <p id="best"></p>
+  </div>
+</section>
+
+<style>
+#between{align-items:center;justify-content:center;text-align:center;gap:10px;background:#22060fa8}
+#between h2{font-size:clamp(52px,11vmin,96px)}
+#between p{font-size:20px;max-width:30ch}
+#between .pts{font-size:30px}
+#end{align-items:center;justify-content:center;gap:16px;background:#1d0812c4;text-align:center}
+#end h2{font-size:clamp(76px,16vmin,132px);font-variant-numeric:tabular-nums}
+#bars{width:min(440px,100%);display:grid;gap:9px;text-align:left}
+#bars div{display:grid;grid-template-columns:148px minmax(0,1fr) 66px;gap:10px;align-items:center;font-size:18px}
+#bars i{height:16px;border-radius:8px;background:var(--gold);transform-origin:0 50%;min-width:6px}
+#bars span:last-child{text-align:right;font-variant-numeric:tabular-nums}
+#end .row,#pause .row{justify-content:center}
+#pause{align-items:center;justify-content:center;gap:18px;background:#1d0812b8;text-align:center}
+#pause h2{font-size:80px}
+@media (max-height:460px){#end{gap:8px}#end h2{font-size:58px}#bars{gap:3px}#end button{min-height:46px}}
+</style>
+<style>
+.panel{align-items:center;justify-content:center;gap:14px;background:#1d0812d9;text-align:center;overflow-y:auto}
+.panel h2{font-size:clamp(44px,10vmin,72px)}
+.panel p{max-width:44ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;width:min(680px,100%)}
+.grid button{padding:8px 12px;min-height:56px;border-radius:18px;line-height:1.15;font-size:18px}
+.grid button small{display:block;font:500 15px/1.2 Grenze,serif;opacity:.85;margin-top:3px}
+.grid button[aria-pressed=true]{background:var(--ink);color:#5a1024}
+@media (max-width:480px){.grid{grid-template-columns:1fr 1fr}}
+@media (max-height:460px){.panel{gap:8px;justify-content:flex-start}.panel h2{font-size:40px}.grid{grid-template-columns:repeat(4,1fr)}.grid button{min-height:50px}}
+</style>
+<section id="practice" class="screen panel" hidden>
+  <h2>Practise</h2><p>Every hour brings something new, then mixes it with the rest. Start from any of them.</p>
+  <div class="grid">
+    <button data-h="1">One<small>Moon gaps</small></button><button data-h="2">Two<small>Thorns</small></button><button data-h="3">Three<small>Springs</small></button><button data-h="4">Four<small>Crumbling chalk</small></button>
+    <button data-h="5">Five<small>Swinging ledges</small></button><button data-h="6">Six<small>Pendulums</small></button><button data-h="7">Seven<small>All of it at once</small></button><button data-h="10">Ten<small>Nearly midnight</small></button>
+  </div>
+  <button class="back">Back</button>
+</section>
+<section id="music" class="screen panel" hidden>
+  <h2>Music</h2>
+  <div class="grid">
+    <button data-t="key">Wind the key</button><button data-t="mended">Mended</button><button data-t="glass">Glass weather</button><button data-t="hour">Every hour</button>
+    <button id="own">Use your own song</button><button id="mute2">Sound on</button>
+  </div>
+  <p>A song of your own is played from this device and goes nowhere else.</p>
+  <input id="song" type="file" accept="audio/*" hidden>
+  <button class="back">Back</button>
+</section>
+<section id="between" class="screen" hidden><p class="pts" id="bpts"></p><h2 id="bday"></h2><p id="btext"></p></section>
+<section id="end" class="screen" hidden>
+  <p id="enote"></p><h2 id="etotal">0</h2><div id="bars"></div><p id="ebest"></p>
+  <div class="row"><button class="go" id="again">New course</button><button id="same">Same course again</button><button id="home">Title</button></div>
+</section>
+<section id="pause" class="screen" hidden><h2>Paused</h2><div class="row"><button class="go" id="resume">Carry on</button><button id="quit">Give up</button></div></section>
+
+<script src="v1/core.js"></script>
+<script src="v1/sky.js"></script>
+<script src="v1/hare.js"></script>
+<script src="v1/tracks.js"></script>
+<script src="v1/demo.js"></script>
+<script src="v1/sound.js"></script>
+<script src="v1/game.js"></script>
+<script type="module" src="v1/keep.js"></script>
+</body>
+</html>

@@ -1,0 +1,37 @@
+{
+  "id": "/haretoday/",
+  "name": "Hare Today",
+  "short_name": "Hare Today",
+  "description": "A clockwork porcelain hare gallops over floating chalk downs. Every dash flips day and night, coloured ground is only solid in its own half of the day, and each hour is harder than the last.",
+  "lang": "en-GB",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "background_color": "#cc3d38",
+  "theme_color": "#cc3d38",
+  "categories": [
+    "games"
+  ],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
