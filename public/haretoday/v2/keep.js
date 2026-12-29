@@ -1,6 +1,6 @@
 // Once the game has arrived, have a copy put aside on this device (by sw.js), so that it opens quickly next time and without a connection.
 // Only the music that has been played is kept. Nothing is asked for while someone is playing.
-const V = 'v1', HOME = new URL('../', import.meta.url).href;
+const V = 'v2', HOME = new URL('../', import.meta.url).href;
 const wait = ms => new Promise(done => setTimeout(done, ms));
 const idle = async () => { while (['run', 'dead', 'between'].includes(hareToday.mode)) await wait(2000); };
 const used = () => [...new Set(performance.getEntriesByType('resource').map(e => e.name).filter(u => u.startsWith(HOME + V + '/')))];

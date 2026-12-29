@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <title>Hare Today</title>
 <!-- Unlisted on purpose: nothing else on the site links here, and search engines are asked to leave it out.
-     The game's own files are in v1/. To release a change, give that folder the next number and change every
-     "v1" in this page, keep.js and sound.js to match, so that no browser ever mixes old files with new ones. -->
+     The game's own files are in v2/. To release a change, give that folder the next number and change every
+     "v2" in this page, keep.js and sound.js to match, so that no browser ever mixes old files with new ones. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'self'; form-action 'none'">
 <meta name="description" content="A clockwork porcelain hare gallops over floating chalk downs. Every dash flips day and night, coloured ground is only solid in its own half of the day, and each hour is harder than the last. Plays in the browser.">
 <meta name="robots" content="noindex">
@@ -31,9 +31,9 @@
 <meta name="twitter:card" content="summary_large_image">
 
 <style>
-@font-face{font-family:"Grenze Gotisch";src:url(v1/grenze-gotisch.woff2) format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:Grenze;src:url(v1/grenze-500.woff2) format("woff2");font-weight:500;font-display:swap}
-@font-face{font-family:Grenze;src:url(v1/grenze-600.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Grenze Gotisch";src:url(v2/grenze-gotisch.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:Grenze;src:url(v2/grenze-500.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:Grenze;src:url(v2/grenze-600.woff2) format("woff2");font-weight:600;font-display:swap}
 :root{color-scheme:dark;--ink:#fff8ea;--night:#052a33;--red:#b8142c;--gold:#ffcb4d;--mint:#a9f3dc}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{height:100%;margin:0;overflow:hidden;background:#d9503f;color:var(--ink);font:500 18px/1.4 Grenze,Georgia,serif;overscroll-behavior:none}
@@ -70,13 +70,23 @@ button:active{transform:translateY(2px)}
 #chain i{display:block;height:4px;width:120px;border-radius:2px;background:#fff8ea40;margin-top:3px;overflow:hidden}
 #chain b{display:block;height:100%;background:var(--ink);transform-origin:0 50%}
 #hint{position:absolute;left:0;right:0;bottom:max(17%,96px);text-align:center;padding:0 24px;font:700 clamp(26px,5vmin,40px)/1.05 "Grenze Gotisch",Grenze,serif;transition:opacity .25s;opacity:0}
-@media (orientation:landscape){#hint{bottom:auto;top:max(20%,84px)}}
+@media (orientation:landscape){#hint{bottom:auto;top:max(11%,30px)}}
+#hint .way{display:block;position:relative;width:64px;height:64px;margin:0 auto 4px}
+#hint .way::before,#hint .way::after{content:"";position:absolute;border-radius:13px;background:var(--ink)}
+#hint .way::before{width:26px;height:26px;left:19px;top:19px;box-shadow:0 0 0 6px #fff8ea40}
+#hint .way::after{opacity:.45;border-radius:6px}
+#hint .up::after{left:26px;width:12px;top:19px;height:40px}#hint .right::after{top:26px;height:12px;left:4px;width:40px}
+#hint .up::before{animation:up 1.15s ease-in-out infinite}#hint .up::after{animation:upt 1.15s ease-in-out infinite;transform-origin:50% 100%}
+#hint .right::before{animation:rt 1.15s ease-in-out infinite}#hint .right::after{animation:rtt 1.15s ease-in-out infinite;transform-origin:0 50%}
+@keyframes up{0%{transform:translateY(20px);opacity:0}18%{opacity:1}62%,78%{transform:translateY(-18px);opacity:1}100%{transform:translateY(-18px);opacity:0}}
+@keyframes upt{0%,16%{transform:scaleY(0);opacity:.45}62%,72%{transform:scaleY(1);opacity:.45}100%{transform:scaleY(1);opacity:0}}
+@keyframes rt{0%{transform:translateX(-20px);opacity:0}18%{opacity:1}62%,78%{transform:translateX(18px);opacity:1}100%{transform:translateX(18px);opacity:0}}
+@keyframes rtt{0%,16%{transform:scaleX(0);opacity:.45}62%,72%{transform:scaleX(1);opacity:.45}100%{transform:scaleX(1);opacity:0}}
 #hint small{display:block;font:500 18px/1.35 Grenze,serif;margin-top:6px}
 #hour{position:absolute;left:0;right:0;top:27%;text-align:center;font-size:clamp(50px,12vmin,104px);opacity:0;pointer-events:none}
 #hour.ring{animation:ring 2.4s ease-out}
 @keyframes ring{0%{opacity:0;transform:scale(1.5)}12%{opacity:1;transform:none}70%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
 @media (prefers-reduced-motion:reduce){#hour.ring{animation:ring 2.4s!important}}
-#pads{position:absolute;left:0;right:0;bottom:max(20px,env(safe-area-inset-bottom));display:flex;justify-content:space-between;padding:0 10%;font:700 25px/1 "Grenze Gotisch",Grenze,serif;opacity:0;transition:opacity .4s}
 </style>
 <div id="hud" hidden>
   <div class="top">
@@ -90,7 +100,6 @@ button:active{transform:translateY(2px)}
   <div id="chain" style="opacity:0"><span></span><i><b></b></i></div>
   <div id="hour" class="num" aria-live="polite"></div>
   <div id="hint" role="status"></div>
-  <div id="pads"><span>Jump</span><span>Dash</span></div>
 </div>
 
 <style>
@@ -170,13 +179,14 @@ button:active{transform:translateY(2px)}
 </section>
 <section id="pause" class="screen" hidden><h2>Paused</h2><div class="row"><button class="go" id="resume">Carry on</button><button id="quit">Give up</button></div></section>
 
-<script src="v1/core.js"></script>
-<script src="v1/sky.js"></script>
-<script src="v1/hare.js"></script>
-<script src="v1/tracks.js"></script>
-<script src="v1/demo.js"></script>
-<script src="v1/sound.js"></script>
-<script src="v1/game.js"></script>
-<script type="module" src="v1/keep.js"></script>
+<script src="v2/core.js"></script>
+<script src="v2/sky.js"></script>
+<script src="v2/hare.js"></script>
+<script src="v2/tracks.js"></script>
+<script src="v2/demo.js"></script>
+<script src="v2/sound.js"></script>
+<script src="v2/touch.js"></script>
+<script src="v2/game.js"></script>
+<script type="module" src="v2/keep.js"></script>
 </body>
 </html>

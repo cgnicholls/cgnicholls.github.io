@@ -38,7 +38,7 @@ const Sound = (() => {
   const bar = () => { if (!stems) return (st.night ? NIGHT : DAY)[(i16 >> 4) % 8]; const T = TRACKS[stems.k]; return [0, T.chords[Math.min(T.bars - 1, Math.floor(at() / T.secs * T.bars))]]; };
   function drop() { if (!stems) return; stems.b = null; for (const s of stems.src) { try { s.stop(); } catch (e) {} s.disconnect(); s.buffer = null; } stems = null; }
   // the files are fetched as soon as the page opens, so that the music is ready by the first touch
-  const get = k => raw[k] || (raw[k] = Promise.all(['day', 'night'].map(async a => { const r = await fetch(`v1/music/${k}-${a}.mp3`); if (!r.ok) throw Error(r.status); return r.arrayBuffer(); })).catch(e => { delete raw[k]; throw e; })); get(want).catch(() => {});
+  const get = k => raw[k] || (raw[k] = Promise.all(['day', 'night'].map(async a => { const r = await fetch(`v2/music/${k}-${a}.mp3`); if (!r.ok) throw Error(r.status); return r.arrayBuffer(); })).catch(e => { delete raw[k]; throw e; })); get(want).catch(() => {});
   function begin(k, b, fade) {
     const T = TRACKS[k], w = ac.currentTime + .05, skip = T.loop * T.secs / T.bars, g = b.map((_, i) => { const q = ac.createGain(); q.gain.value = 0; q.on = i === st.night; q.gain.setValueAtTime(0, w); q.gain.linearRampToValueAtTime(q.on ? 1.15 : 0, w + fade); q.connect(lp); return q; });
     const src = b.map((x, i) => { const s = ac.createBufferSource(); s.buffer = x; s.loop = true; s.loopStart = .1; s.loopEnd = .1 + T.secs; s.connect(g[i]); s.start(w, .1 + skip); return s; }); t0 = w - skip; stems = { k, src, g, b };

@@ -72,12 +72,12 @@ let run = null;
 
 function newDay(day, from = run && run.from || 0) {
   D = { lift: 0, c: Core.course(seed, from), s: Core.start(from), gone: new Map(), sprung: new Map(), hi: 0, day, score: 0, mult: 1, chain: 0, chainT: 0, streak: 0, got: new Set(), hit: new Set(), gi: 0, fi: 0, rec: [], hist: [], ex: 0, burst: [0, 0], level: 0, mended: 0, px: from * HOUR, py: 0 };
-  inp.held = inp.j = inp.d = false; wave = null; cam.reset = 1; acc = 0; hold = 0; slow = 1; P.length = pops.length = 0; Sound.st.night = 0;
+  inp.held = inp.j = inp.d = inp.full = false; inp.back = 0; wave = null; cam.reset = 1; acc = 0; hold = 0; slow = 1; P.length = pops.length = 0; Sound.st.night = 0;
 }
 let demoAt = Math.floor(Math.random() * 3);
 const demo = () => { const [sd, a] = DEMOS[demoAt++ % DEMOS.length]; seed = sd; newDay(0, 0); D.demo = 1; D.script = a; bot = null; };
 const begin = (sd, daily, from = 0) => {
-  seed = sd; isDaily = !!daily; run = { scores: [], falls: [], recs: [], times: [], from, games: store.get('games', 0), seen: store.get('seen', {}) };
+  seed = sd; isDaily = !!daily; run = { scores: [], falls: [], recs: [], times: [], from, games: store.get('plays', 0), seen: store.get('seen', {}) };
   try { history.replaceState(null, '', daily || from ? location.pathname + location.search : '#course-' + sd); } catch (e) {}
   newDay(0); show('run'); Sound.muffle(false); Sound.restart();
 };
@@ -91,7 +91,7 @@ function show(m) {
   $('practice').hidden = m !== 'practice'; $('music').hidden = m !== 'music'; if (m === 'menu' && !(D && D.demo)) demo(); if (m === 'menu') { menuWords(); Sound.muffle(2); }
 }
 function menuWords() {
-  $('how').textContent = (touch ? 'Tap the left side to jump and the right side to dash.' : 'Space to jump, X or Shift to dash.') + ' Every dash flips day and night, and coloured ground is only solid in its own half of the day.' + (touch && tall ? ' Turn your phone on its side to see further ahead.' : '');
+  $('how').textContent = (touch ? 'Swipe up to jump and swipe right to dash.' : 'Space to jump, X or Shift to dash.') + ' Every dash flips day and night, and coloured ground is only solid in its own half of the day.' + (touch && tall ? ' Turn your phone on its side to see further ahead.' : '');
   const b = store.get('best', 0), t = store.get('daily-' + today(), 0); const late = store.get('late', 0); $('best').textContent = b ? `Best ${fmt(b)}${late ? `, latest ${clock(late)}` : ''}${t ? `, today’s course ${fmt(t)}` : ''}` : '';
   const h = /^#course-(\d{1,6})$/.exec(location.hash); $('play').textContent = h ? 'Run course ' + h[1] : 'Run'; $('play').dataset.seed = h ? h[1] : '';
 }
@@ -99,15 +99,15 @@ const hud = { last: {} };
 const put = (id, v) => { if (hud.last[id] !== v) { hud.last[id] = v; $(id).textContent = v; } };
 let hintNow = '';
 const NEWS = { moon: ['The moon pulls less', 'Jump by night to cross the wide gaps'], thorn: ['Thorns open in their own half of the day', 'Gold tips by day, silver by night. Jump them, or dash to close them'], spring: ['Run onto the spring', 'Dash and you will fly straight over it'], crumble: ['This chalk will not hold', 'Jump before it goes'], swing: ['Ledges on the swing', 'Aim for where it will be'], pendulum: ['Pendulums break porcelain', 'Even when you dash'] };
-function hint(a, b) { const k = a + b; if (k === hintNow) return; hintNow = k; const e = $('hint'); if (!a) { e.style.opacity = 0; return; } e.textContent = a; if (b) { const s = document.createElement('small'); s.textContent = b; e.append(s); } e.style.opacity = 1; }
+function hint(a, b, way) { const k = a + b; if (k === hintNow) return; hintNow = k; const e = $('hint'); if (!a) { e.style.opacity = 0; return; } e.textContent = a; if (way) { const q = document.createElement('i'); q.className = 'way ' + way; e.prepend(q); } if (b) { const s = document.createElement('small'); s.textContent = b; e.append(s); } e.style.opacity = 1; }
 function hints() {
   const x = D.s.x, near = (m, a = 620, b = 620) => m && x > m[1] - a && x < m[1] + b, M = k => D.c.marks.find(m => m[0] === k);
   const N = NEWS[(D.c.marks.find(m => NEWS[m[0]] && (run.seen[m[0]] || 0) < 2 && m[1] - x < speed(x) * 1.5 && m[1] - x > -speed(x) * .7) || [])[0]]; if (N) return hint(N[0], N[1]);
   if (D.day > 0) return x < run.from * HOUR + 900 ? hint('Same course, one more try', `Reach where you fell and your points ${D.day === 2 && run.falls.length > 1 ? 'go up each time' : 'double'}`) : hint('');
   if (run.games > 1 || run.from) return hint('');
-  if (x < 1050) return hint(touch ? 'Tap the left side to jump' : 'Space to jump', 'Hold it to go higher');
-  if (near(M('up'), 700, 200)) return hint('Jump again in mid-air');
-  if (near(M('glass'), 600, 900)) return hint(touch ? 'Tap the right side to dash' : 'X to dash', 'Dash through the hourglass');
+  if (x < 1050) return touch ? hint('Swipe up to jump', '', 'up') : hint('Space to jump', 'Hold it to go higher');
+  if (near(M('up'), 700, 200)) return touch ? hint('Swipe up again in mid-air', '', 'up') : hint('Jump again in mid-air');
+  if (near(M('glass'), 600, 900)) return hint(touch ? 'Swipe right to dash' : 'X to dash', 'Dash through the hourglass', touch && 'right');
   if (near(M('swap'), 500, 2100)) return hint('Each dash flips day and night', 'Gold is solid by day, silver by night');
   hint('');
 }
@@ -134,11 +134,14 @@ const hourCall = h => { Sound.chime(h); const e = $('hour'); e.textContent = `${
 /* ---------- one tick of play ---------- */
 function tick() {
   const { s, c } = D; D.px = s.x; D.py = s.y; const wasGr = s.gr; if (s.gr) D.ex = s.x;
-  let h = inp.held, j = inp.j, d = inp.d; inp.j = inp.d = false;
+  let h = inp.held || inp.full, j = inp.j, d = inp.d; const back = j ? Math.min(.06, inp.back || 0) : 0; inp.j = inp.d = false; inp.back = 0;
   if (D.demo && D.script) { const q = D.script[Math.floor(s.n / 10)], i = s.n % 10; if (q === undefined) return demo(); h = q === '1' || q === '2'; j = !i && q === '2'; d = !i && q === '3'; }
   else if (D.demo || D.auto) { if (!bot || bot.k >= Math.min(9, bot.path.length)) { const p = Core.plan(s, c, bot ? bot.h : 0, 2.2, 10, 20000); if (!p.path && D.demo) return demo(); bot = {  path: p.path || [0], k: 0, i: 0, h: bot ? bot.h : 0 }; }
     const a = bot.path[bot.k]; h = a === 1 || a === 2; j = !bot.i && a === 2; d = !bot.i && a === 3; bot.h = h ? 1 : 0; if (++bot.i >= 10) { bot.i = 0; bot.k++; } }
-  c.to(s.x + 3600); const cr0 = s.cr, ct0 = s.ct, ev = Core.step(s, c, h, j, d), v = speed(s.x), n = s.night;
+  c.to(s.x + 3600); if (back && !s.gr && s.coy <= 0 && s.coy + back > 0) s.coy = TICK * 1.5; const ev = Core.step(s, c, h, j, d), v = speed(s.x), n = s.night;
+  if (back && ev & (EV.JUMP | EV.AIRJUMP)) { // a swipe is only known a moment after it began: put the jump where it would have been, and let the picture catch up smoothly
+    const q = K.gHold * (n ? K.moon : 1), up = -s.vy * back - q * back * back / 2; s.y -= up; D.py -= up; s.vy += q * back; D.lift += up; }
+  if (s.vy >= 0 || s.dash > 0) inp.full = false;
   if (!D.demo) D.score += (s.x - D.px) / 10 * D.mult;
   if (s.n % 4 === 0) D.rec.push(s.x, s.y, s.vy, s.gr ? 1 : 0, s.dash > 0 ? 1 : 0);
   if (ev & (EV.JUMP | EV.AIRJUMP)) { const air = ev & EV.AIRJUMP; if (!D.demo) Sound.jump(air); spark(air ? 12 : 7, i => ({ k: 'd', x: s.x + R(-34, 20), y: s.y + R(-6, 2), vx: v * R(.1, .5), vy: air ? R(40, 260) : R(-160, -20), g: 300, dr: 3, l: 0, L: R(.25, .5), r: R(3, 7), c: air ? PAL[n].trail[i % 2] : n ? '#cfeee4' : '#fff0da' })); }
@@ -170,7 +173,7 @@ function die(ev) {
 const WHY = { fall: 'fell', wall: 'hit the chalk', glass: 'hit an hourglass', thorn: 'caught by thorns', pendulum: 'struck by a pendulum' };
 function afterDeath() {
   if (D.day < 2) { $('bpts').textContent = `${DAYS[D.day]}: ${fmt(D.score)}, ${WHY[D.s.why]} at ${clock(D.s.x)}`; $('bday').textContent = DAYS[D.day + 1]; $('btext').textContent = (D.day ? 'Mended with more gold. ' : 'Mended with gold. ') + (touch ? 'Tap' : 'Press Space') + ' to run the same course again.'; show('between'); return; }
-  const tot = run.scores.reduce((a, b) => a + b, 0), key = isDaily ? 'daily-' + seed : 'best', was = store.get(key, 0), all = store.get('best', 0); if (!run.from) { if (tot > was) store.set(key, Math.round(tot)); if (tot > all) store.set('best', Math.round(tot)); store.set('games', run.games + 1); }
+  const tot = run.scores.reduce((a, b) => a + b, 0), key = isDaily ? 'daily-' + seed : 'best', was = store.get(key, 0), all = store.get('best', 0); if (!run.from) { if (tot > was) store.set(key, Math.round(tot)); if (tot > all) store.set('best', Math.round(tot)); store.set('plays', run.games + 1); }
   const mx = Math.max(...run.scores, 1); $('enote').textContent = run.from ? `Practice from ${NUM[run.from % 12].toLowerCase()} o’clock` : isDaily ? 'Today’s course' : 'Course ' + seed; $('again').textContent = run.from ? 'Another go' : 'New course'; $('etotal').textContent = fmt(tot); $('bars').replaceChildren(...run.scores.map((v, i) => { const r = document.createElement('div'), a = document.createElement('span'), b = document.createElement('i'), c = document.createElement('span'); a.textContent = `${DAYS[i]}, ${run.times[i]}`; b.style.width = v / mx * 100 + '%'; c.textContent = fmt(v); r.append(a, b, c); return r; }));
   $('ebest').textContent = run.from ? 'Practice runs do not count towards your best' : tot > was && was ? `A new best, up from ${fmt(was)}` : was > tot ? `Best ${fmt(was)}` : ''; show('end');
 }
@@ -294,7 +297,7 @@ function draw(dt, k) {
     drawHare(g, hare, hx, Y(vyNow), { seams: D.demo ? 1 : D.day, ready: s.gr || s.ad > 0 });
   }
   particles(dt);
-  if (mode === 'run') { put('day', `${DAYS[D.day]}, ${clock(s.x)}`); put('score', fmt(D.score)); put('mult', D.mult > 1 ? '×' + D.mult : ''); const c = $('chain'); c.style.opacity = D.chain > 2 ? 1 : 0; if (D.chain > 2) { const q = D.chain + ' in a row'; if (hud.last.q !== q) { hud.last.q = q; c.firstElementChild.textContent = q; } c.querySelector('b').style.transform = `scaleX(${clamp(D.chainT / 3, 0, 1)})`; } $('pads').style.opacity = touch && run.games < 2 && D.day === 0 && s.t < 14 ? .85 : 0; hints(); }
+  if (mode === 'run') { put('day', `${DAYS[D.day]}, ${clock(s.x)}`); put('score', fmt(D.score)); put('mult', D.mult > 1 ? '×' + D.mult : ''); const c = $('chain'); c.style.opacity = D.chain > 2 ? 1 : 0; if (D.chain > 2) { const q = D.chain + ' in a row'; if (hud.last.q !== q) { hud.last.q = q; c.firstElementChild.textContent = q; } c.querySelector('b').style.transform = `scaleX(${clamp(D.chainT / 3, 0, 1)})`; } hints(); }
 }
 
 /* ---------- the clock ---------- */
@@ -312,9 +315,13 @@ function frame(now) {
 /* ---------- controls ---------- */
 let gate = 0; const setMode = show; show = m => { setMode(m); gate = performance.now(); };
 const jump = () => { if (mode === 'run') { inp.j = true; inp.held = true; } else if (mode === 'between' && performance.now() - gate > 350) next(); }, dash = () => { if (mode === 'run') inp.d = true; else jump(); };
-cv.addEventListener('pointerdown', e => { e.preventDefault(); Sound.boot(); const right = e.pointerType === 'mouse' ? e.button === 2 : e.clientX > W / 2; if (right) dash(); else { inp.id = e.pointerId; jump(); } });
-$('between').addEventListener('pointerdown', () => { Sound.boot(); jump(); }); $('between').style.pointerEvents = 'auto';
-for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { if (e.pointerId === inp.id) { inp.held = false; inp.id = null; } });
+// Fingers: swipe up for a jump of full height, swipe right for a dash (touch.js). Mouse: left button to jump, right button to dash.
+const fingers = Touch({ jump: age => { if (mode === 'run') { inp.j = inp.full = true; inp.back = age / 1000; } }, dash: () => { if (mode === 'run') inp.d = true; } });
+cv.addEventListener('pointerdown', e => { e.preventDefault(); Sound.boot(); if (e.pointerType !== 'mouse') fingers.down(e.pointerId, e.clientX, e.clientY, e.timeStamp); else if (e.button === 2) dash(); else { inp.id = e.pointerId; jump(); } });
+cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') return; const l = e.getCoalescedEvents ? e.getCoalescedEvents() : []; for (const m of l.length ? l : [e]) fingers.move(e.pointerId, m.clientX, m.clientY, m.timeStamp); });
+cv.addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); // or a swipe from the edge of the screen would leave the page
+$('between').addEventListener('pointerdown', () => { Sound.boot(); jump(); }); $('between').addEventListener('touchstart', e => { if (e.cancelable) e.preventDefault(); }, { passive: false }); $('between').style.pointerEvents = 'auto';
+for (const t of ['pointerup', 'pointercancel']) addEventListener(t, e => { fingers.up(e.pointerId); if (e.pointerId === inp.id) { inp.held = false; inp.id = null; } });
 addEventListener('contextmenu', e => e.preventDefault()); document.addEventListener('gesturestart', e => e.preventDefault()); document.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
 const JK = ['Space', 'ArrowUp', 'KeyW', 'KeyZ'], DK = ['KeyX', 'ShiftLeft', 'ShiftRight', 'ArrowRight', 'KeyD'];
 addEventListener('keydown', e => { if (e.target.closest && e.target.closest('button') && (e.code === 'Space' || e.code === 'Enter') && mode !== 'run') return; const j = JK.includes(e.code), d = DK.includes(e.code); if (j || d) e.preventDefault(); if (e.repeat) return; if (j) { Sound.boot(); if (mode === 'menu') $('play').click(); else jump(); } else if (d) dash(); else if (e.code === 'Escape' && (mode === 'practice' || mode === 'music')) show('menu'); else if (e.code === 'Escape' || e.code === 'KeyP') pause(mode === 'run'); else if (e.code === 'KeyM') mute(); });
