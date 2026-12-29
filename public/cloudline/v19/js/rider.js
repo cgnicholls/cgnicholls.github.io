@@ -11,7 +11,9 @@ const NB = 99, SK = SKIN.replace('uB[90]', `uB[${NB}]`), Q = PARTS.length * COLS
 const VS = G.HEAD + SK + /* glsl */`
 in vec4 position, normal; in vec2 uv; in vec4 mat; in vec4 si; in vec4 sw; uniform vec3 uPal[${Q}]; uniform float uGust, uTime; uniform mat4 viewMatrix, projectionMatrix; out vec3 vP, vN; out vec4 vC, vQ; FLAT out vec2 vM;
 void main(){ vec4 a,b,c; skin(si,sw,a,b,c); vec4 p=vec4(position.xyz*2.,1.); vec3 n=normal.xyz;
-  if(mat.x>12.5&&mat.x<13.5&&mat.z>.5){ float v=uv.y*4.,u=uv.x*4.,h=smoothstep(.22,.75,v); p.xyz+=n*(sin(u*9.+uTime*7.-v*6.)*.5+sin(u*4.3-uTime*4.7+v*5.)*.7)*h*h*.016*uGust; } // the skirt ripples in the wind
+  if(mat.z>.5&&(abs(mat.x-13.)<.5||abs(mat.x-7.)<.5)){ // skirts ripple in the wind. All that lies one over the other moves alike, by where it is and not by what it is, so that nothing pokes through
+    vec3 q=p.xyz-vec3(0.,.20,.06); float v=length(q)-.10,h=smoothstep(.20,.68,v); vec3 d=normalize(vec3(q.x,.34,q.z*.25)); p.xyz+=d*(.35+sin(q.x*8.+q.z*6.+uTime*7.-v*6.)*.5+sin(q.z*5.-q.x*4.3-uTime*4.7+v*5.)*.7)*h*h*.017*uGust;
+    if(mat.x<8.){ float e=clamp(uv.y*5.-.15,0.,1.),g=position.x*6.+position.z*8.; p.xyz+=n*(.34+.40*sin(uTime*7.3+g-e*1.6)+.26*sin(uTime*11.9+g*1.7))*e*e*.042*uGust; } } // and petals flutter at their tips
   vP=vec3(dot(a,p),dot(b,p),dot(c,p))+uAt; vN=vec3(dot(a.xyz,n),dot(b.xyz,n),dot(c.xyz,n)); vC=vec4(uPal[int(mat.y+.5)],normal.w); vQ=vec4(uv*4.,position.w*.0625,0.); vM=mat.xz; gl_Position=projectionMatrix*(viewMatrix*vec4(vP,1.)); }`;
 // what clothes are not made of: skin, eyes, lashes, the hair close to the head, and satin
 const OWN = /* glsl */`

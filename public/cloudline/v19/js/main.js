@@ -38,7 +38,7 @@ const TIERS = {
   high: { leafShadow: 1, texSize: 1024, cardSize: 1024, aniso: 8, shadow: 2048, shadowFar: 72, hq: 1, line: [230, 418], wall: 130, mbTaps: 10, msaa: 4, px: 2.3e6, out: 3.7e6, kin: 4, mirror: 1, air: 18 },
   ultra: { leafShadow: 1, texSize: 1024, cardSize: 1024, aniso: 16, shadow: 3072, shadowFar: 80, hq: 1, line: [230, 418], wall: 190, mbTaps: 14, msaa: 4, px: 4.2e6, out: 5.2e6, kin: 6, mirror: 1, air: 32, near: 1 },
   // for the strongest laptops and desktops: every dot of the screen, the near makes throughout, glass that mirrors the world (fine.js)
-  max: { leafShadow: 1, texSize: 1024, cardSize: 1024, aniso: 16, shadow: 4096, shadowFar: 80, hq: 1, line: [230, 418], wall: 190, mbTaps: 18, msaa: 4, px: 8.4e6, out: 8.4e6, kin: 9, mirror: 1, air: 44, near: 1, fine: 1 },
+  max: { leafShadow: 1, texSize: 1024, cardSize: 2048, aniso: 16, shadow: 4096, shadowFar: 80, hq: 1, line: [230, 418], wall: 190, mbTaps: 18, msaa: 4, px: 8.4e6, out: 8.4e6, kin: 9, mirror: 1, air: 44, near: 1, fine: 1 },
 };
 function guess(gl) {
   let name = ''; try { const e = gl.getExtension('WEBGL_debug_renderer_info'); name = String(gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER)); } catch { /* not told */ }

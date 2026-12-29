@@ -10,7 +10,7 @@ import { forget } from './gpu.js';
 import { LANE, ROOF, PITCH, GAP, VALLEY, HALLS, CAVE, DUSK, VEIL, SUNS, LIGHT, hash, clamp, lerp, smooth } from './config.js';
 import { RIBS } from './knows.js';
 import { HOMESUN } from './stable.js';
-import { ribFineFS } from './fine.js';
+import { ribFineFS, cryFineFS, cryFineVS } from './fine.js';
 import { CLOUD, mood, apply, dress, heavens, veil } from './moods.js';
 const V3 = THREE.Vector3, V4 = THREE.Vector4, h2 = (a, b) => hash((a * 7349 + b * 9151) | 0), SEA = -10, BED = 96, EDGES = [5, 10, 17, 26, 38, 55, 80, 115, 165, 240, 350]; // metres of scenery planted at a time; where the soft edges are split into twelve slices
 const near1 = (a, b) => a.d - b.d, pick = (a, h) => a[Math.min(a.length - 1, Math.floor(h * a.length))];
@@ -56,7 +56,7 @@ export class World {
     const wood = this.mat(G.surfVS, G.surfFS, {}, line), woodD = this.mat(G.surfDVS, G.depthFS, { side: DS }), leaf = this.mat(G.leafVS, G.leafFS, { side: DS }, line), leafD = this.mat(G.leafDVS, G.leafDFS, { side: DS }), rock = this.mat(G.surfVS, G.surfFS, { side: DS }, big); this.M = { wood, woodD, leaf, leafD, add };
     const W = (n, cap) => this.batch(g[n], cap, { main: wood, depth: woodD }, 0), F = (n, cap, sh) => this.batch(g[n], cap, { main: leaf, depth: sh ? leafD : null }, .8);
     this.obst = { bar: [W('bar', 40), F('barF', 40, q.leafShadow)], unit: [W('unit', 28), F('unitF', 28, q.leafShadow)], low: [W('low', 40), ['lowF', 'lowW', 'lowV'].map(n => F(n, 30, 1))] };
-    this.wall = [0, 1].map(v => [0, 1].map(l => this.batch(g[`cv${v}${l}`], 12, { main: rock }, 1.6))); this.mount = this.batch(g.mt, 2, { main: rock }, 1.65); const cry = this.mat(G.cryVS, G.cryFS, {}, big); this.cry = [0, 1, 2, 3].map(i => this.batch(g['kc' + i], 64, { main: cry }, 1.55));
+    this.wall = [0, 1].map(v => [0, 1].map(l => this.batch(g[`cv${v}${l}`], 12, { main: rock }, 1.6))); this.mount = this.batch(g.mt, 2, { main: rock }, 1.65); const cry = q.hq ? this.mat(cryFineVS(G.cryVS), cryFineFS, {}, big) : this.mat(G.cryVS, G.cryFS, {}, big); if (q.hq) for (let i = 0; i < 4; i++) { const n = g['kc' + i].attributes.normal, u = g['kc' + i].attributes.uv; for (let v = 0; v < n.count; v += 7) for (let j = 0; j < 7; j++) n.array[(v + j) * 4 + 3] = Math.round(u.getY(v + 2) * 126) * (j < 4 ? 1 : -1); } /* each side of a crystal is told where its point begins */ this.cry = [0, 1, 2, 3].map(i => this.batch(g['kc' + i], 64, { main: cry }, 1.55));
     { const p = g.mt.attributes.position; this.gems = Array.from({ length: 15 }, (_, i) => { const a = -2.3 + i * .325 + h2(i, 301) * .2, x = Math.sin(a) * (9.6 + h2(i, 302) * 6), y = 3.9 + Math.cos(a) * (8.6 + h2(i, 303) * 5); let z = 0, m = 1e9; for (let k = 0; k < p.count; k++) { const d = (p.getX(k) - x) ** 2 + (p.getY(k) - y) ** 2; if (d < m) { m = d; z = p.getZ(k); } } return [i, x, y, z + .1, a]; }); } // crystals that have broken through the mountain's face, each rooted in the rock
     // the rainbows
     const strip = (xs, n) => { const p = [], ix = [], m = xs.length; for (let j = 0; j <= n; j++) for (const x of xs) p.push(x, 0, j / n); for (let j = 0; j < n; j++) for (let i = 0; i < m - 1; i++) { if (Math.abs(xs[i]) >= 1 && Math.abs(xs[i + 1]) >= 1 && xs[i] < 0 !== xs[i + 1] < 0) continue; const a = j * m + i; ix.push(a, a + 1, a + m + 1, a, a + m + 1, a + m); } const o = new THREE.BufferGeometry(); o.setAttribute('position', new THREE.BufferAttribute(new Float32Array(p), 3)); o.setIndex(ix); return o; };
