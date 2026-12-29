@@ -22,10 +22,10 @@ vec3 ambient(vec3 P,vec3 N,int k){ float s=-P.z,d0=s-uSS[k],d1=uSS[k+1]-s; vec3 
 uniform sampler2D tBow; vec3 bow(float x){ return texture(tBow,vec2(clamp(x*.5+.5,0.,1.)*(255./256.)+.5/256.,.5)).rgb; }
 `;
 export const SHADOW = /* glsl */`
-uniform sampler2D tCook; uniform sampler2DShadow tShadow; uniform mat4 uShM; uniform vec4 uShP; uniform int uShT; // texel size, how strong, softness, how far; which sun it was drawn for
+uniform sampler2D tCook; uniform sampler2DShadow tShadow; uniform mat4 uShM; uniform vec4 uShP; uniform int uShT; uniform vec4 uCk,uCr; // texel size, how strong, softness, how far; which sun it was drawn for
 float ign(vec2 p){ return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715)))); }
-// slow cloud shadows out in the open, shafts of light in the cave
-float flecks(vec3 P,int t,float dist){ vec3 s=sunDir(t); vec2 u=vec2(P.x,P.z-uOrg)-s.xz/s.y*(P.y-3.75); float g=texture(tCook,(u+vec2(uTime*.6,uTime*.25))/61.).g; return t==2?smoothstep(.60,.80,g)*1.1:.70+.30*smoothstep(.30,.52,g); }
+// slow cloud shadows out in the open, shafts of light in the cave, the windows' pattern in the stable
+float flecks(vec3 P,int t,float dist){ vec3 s=sunDir(t); vec2 u=vec2(P.x,P.z-uOrg)-s.xz/s.y*(P.y-3.75); float g=texture(tCook,u*uCk.xy+uCk.zw).g; return t==2?smoothstep(.60,.80,g)*1.1:uCr.x+uCr.y*smoothstep(uCr.z,uCr.w,g); } // uCk: where on that picture; uCr: how dark its shadows are
 // far: what stands in for the shadows beyond the reach of the map. A crown full of its own shadows would otherwise grow darker as she comes near
 float shade(vec3 P,vec3 N,int t,float far){
   if(uShP.y<.01||(t==3?1:0)!=uShT) return far; vec3 L=sunDir(t); vec3 q=(uShM*vec4(P+N*.045+L*.02,1.)).xyz; vec2 e=min(q.xy,1.-q.xy); float ed=smoothstep(0.,.05,min(e.x,e.y))*uShP.y*(1.-smoothstep(uShP.w*.42,uShP.w,length(P-uCam))); if(ed<=0.||q.z>=1.) return ed<=0.?far:1.;

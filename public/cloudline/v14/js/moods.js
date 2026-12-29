@@ -32,7 +32,9 @@ export const MOODS = [
     { AU: [.55, .98, 1.50], AS: [.56, .86, 1.26], AF: [.85, 1.25, 1.60], AB: [.52, .78, 1.20], AD: [.48, .66, .98], SUN: [2.5, 3.2, 4.0], FOG: [.09, .19, .33], GLOW: [.24, .36, .44], FD: .0021, A: [.18, .26, .42], G: [.24, .42, .74], B: [.95, 1.30, 1.75], R: [1.62, 1.58, 1.70], T: [.26, .12, .03, .20, .60, .14, .26, .30, .78], sky: [[.05, .16, .34], [.08, .21, .37], [.13, .28, .46]], stars: 2.0, aurora: 1.25, mote: [.9, 2.0, 1.7, .022], grade: { expo: .60, bloom: .17, sat: 1.14, con: .42 } },
     { from: { FOG: [.38, .56, .86], GLOW: [.32, .44, .52], A: [.28, .36, .52], G: [.50, .68, 1.05], B: [1.0, 1.25, 1.7], k: 1.6, sun: .5 } }),
 ];
-export const mood = (t, lap) => MOODS[(lap || 0) % MOODS.length][t], apply = (T, c) => [T[0] * c[0] + T[1] * c[1] + T[2] * c[2], T[3] * c[0] + T[4] * c[1] + T[5] * c[2], T[6] * c[0] + T[7] * c[1] + T[8] * c[2]];
+// at home in the stable: its light comes from stable.js, once that is there
+export const HOME = { ...at(HALLS), name: 'The stable', SUN: [8.7, 7.7, 6.0], FOG: [.50, .46, .44], GLOW: [.10, .08, .05], FD: .0006, mote: [0, 0, 0, .001], fall: [1e9, 1, .85], sky: [[1.10, 1.45, 1.75], [1.95, 1.75, 1.80], [2.0, 1.85, 1.85]], A: [5.6, 4.9, 4.2], G: [1.75, 1.85, 2.25], R: [2.1, 2.05, 2.15], grade: { expo: .47, bloom: .070, sat: 1.12, con: .54 } };
+export const mood = (t, lap) => lap === 'home' ? (t === HALLS ? HOME : MOODS[0][t]) : MOODS[(lap || 0) % MOODS.length][t], apply = (T, c) => [T[0] * c[0] + T[1] * c[1] + T[2] * c[2], T[3] * c[0] + T[4] * c[1] + T[5] * c[2], T[6] * c[0] + T[7] * c[1] + T[8] * c[2]];
 const SET = [['uAU', 'AU'], ['uAS', 'AS'], ['uAF', 'AF'], ['uAB', 'AB'], ['uAD', 'AD'], ['uSunC', 'SUN'], ['uFogC', 'FOG'], ['uFogS', 'GLOW'], ['uCA', 'A'], ['uCG', 'G'], ['uCB', 'B'], ['uRibK', 'R']];
 // lay the mood of one place over the numbers that the shaders read
 export function dress(U, t, m) { for (const [u, k] of SET) U[u].value[t].set(...m[k]); U.uFogD.value[t] = m.FD; for (let c = 0; c < 3; c++) U.uTint.value[t * 3 + c].set(m.T[c], m.T[3 + c], m.T[6 + c]); U.uMote.value[t].set(...m.mote); if (t === VALLEY) U.uLawn.value.set(...m.lawn); }

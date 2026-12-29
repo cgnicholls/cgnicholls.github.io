@@ -27,7 +27,7 @@ async function file(request) {
   const copy = await kept(request.url);
   if (copy) return copy;
   try {
-    const got = await fetch(request), at = request.url.match(/\/(v\d+)\/assets\/r\//); // riders, their hair and clothes are kept as they are first seen
+    const got = await fetch(request), at = request.url.match(/\/(v\d+)\/assets\/(?:r|home)\//); // riders with their hair and clothes, and the stable, are kept as they are first seen
     if (got.ok && at) { const twin = got.clone(); caches.open('cloudline-' + at[1]).then(c => c.put(request.url, twin)).catch(() => { }); }
     return got;
   } catch (e) {

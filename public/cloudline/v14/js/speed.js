@@ -1,0 +1,13 @@
+// How strong is this chip? Safari says "Apple GPU" for the smallest laptop and the largest alike. So hand it a short piece of hard work
+// and time it. The answer is in millions of millions of sums a second: about 2.5 for a small laptop, 10 and more for a big one.
+export function strength(gl) {
+  const made = [], keep = x => (made.push(x), x), sh = (t, s) => { const o = keep(gl.createShader(t)); gl.shaderSource(o, s); gl.compileShader(o); return o; }, S = 1024, N = 96;
+  try {
+    const p = keep(gl.createProgram()); gl.attachShader(p, sh(gl.VERTEX_SHADER, `#version 300 es\nvoid main(){ vec2 v=vec2(gl_VertexID&1,gl_VertexID>>1)*4.-1.; gl_Position=vec4(v,0.,1.); }`));
+    gl.attachShader(p, sh(gl.FRAGMENT_SHADER, `#version 300 es\nprecision highp float; uniform float k; out vec4 o; void main(){ vec4 a=vec4(gl_FragCoord.xy*.001,k,.3),b=a.wzyx*.7+.1; for(int i=0;i<${N};i++){ ${'a=a.yzwx*b*.4+.31; b=b.wxyz*a*.4+.27; '.repeat(4)} } o=a+b; }`));
+    gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return 0; const at = gl.getUniformLocation(p, 'k'), t = keep(gl.createTexture()), f = keep(gl.createFramebuffer()), va = keep(gl.createVertexArray()); gl.bindTexture(gl.TEXTURE_2D, t); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, S, S); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+    gl.bindVertexArray(va); gl.useProgram(p); gl.viewport(0, 0, S, S); gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.disable(gl.CULL_FACE); gl.disable(gl.SCISSOR_TEST); gl.colorMask(true, true, true, true); const px = new Uint8Array(4), run = n => { const t0 = performance.now(); for (let i = 0; i < n; i++) { gl.uniform1f(at, i * .01); gl.drawArrays(gl.TRIANGLES, 0, 3); } gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return performance.now() - t0; };
+    let n = 1, ms = run(1); for (const end = performance.now() + 140; performance.now() < end;) { ms = run(n); if (ms > 45) break; n = Math.min(400, Math.ceil(n * Math.min(3, 45 / Math.max(ms, 2)))); } // it takes a moment to get into its stride
+    return S * S * N * 4 * 2 * 4 * 3 * n / ms / 1e9; // four numbers, three sums each, in eight lines
+  } catch { return 0; } finally { gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.bindVertexArray(null); gl.useProgram(null); gl.bindTexture(gl.TEXTURE_2D, null); for (const x of made) { if (x instanceof WebGLShader) gl.deleteShader(x); else if (x instanceof WebGLProgram) gl.deleteProgram(x); else if (x instanceof WebGLTexture) gl.deleteTexture(x); else if (x instanceof WebGLFramebuffer) gl.deleteFramebuffer(x); else gl.deleteVertexArray(x); } }
+}

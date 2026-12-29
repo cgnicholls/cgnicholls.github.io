@@ -1,7 +1,7 @@
 // What this device can draw, learnt from what happened before. Most devices are simply given what their kind can take. One that has given
 // up before, or that is known to be delicate, starts from what is known to work, tries at most one better thing each time the game is
 // opened, and goes straight back if that fails. All of it stays on the device.
-const LADDER = ['low', 'medium', 'tablet', 'high', 'ultra'], DAY = 864e5, rank = t => LADDER.indexOf(t);
+const LADDER = ['low', 'medium', 'tablet', 'high', 'ultra', 'max'], DAY = 864e5, rank = t => LADDER.indexOf(t);
 export const RIBS = 8; // the rainbow is built up in this many steps (world.js)
 export class Knows {
   constructor(store, made, now = Date.now()) {
@@ -32,6 +32,7 @@ export class Knows {
     if (m) { c.ribNo = +m[1]; if (!(c.rib < c.ribNo)) c.rib = c.ribNo - 1; } else { if (rank(tier) > 0) c.no[tier] = this.now + days * DAY; if (c.good && rank(c.good.tier) >= rank(tier)) c.good = rank(tier) > 0 ? { ...c.good, tier: LADDER[rank(tier) - 1] } : null; }
     this.save();
   }
+  note(tier, kind, where) { this.c.notes = [...this.c.notes, `${tier} ${kind}, ${where}`].slice(-6); this.save(); } // only written down: the level itself is not to blame
   chose() { this.c.no = {}; this.save(); } // a level chosen by hand is given another chance
   get text() { const { notes, was } = this.c; return `${notes.length ? ` Gave up: ${notes.join('; ')}.` : ''}${was.length ? ` Before: ${was.join('; ')}.` : ''}`; }
 }

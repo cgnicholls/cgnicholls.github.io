@@ -9,9 +9,13 @@ const c = h => lin(parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), par
 export class Dresser {
   constructor(world, uni, tex) { const feather = tex.feather, brows = { f: tex.faceA }; this.uni = uni; this.rider = new Rider(world, uni, { fa: tex.faceA, fb: tex.faceB }, () => this.wear.load(), async k => brows[k] ||= await picture('face_m.jpg', { aniso: 4 })); this.wear = new Wear(world, uni); this.wings = new Wings(world, uni, feather); this.now = {}; }
   // on: { coat: 'rose', mane: 'pearl', ... }. Comes back when everything is on
+  // the colours alone, for painting any unicorn
+  colours(on) {
+    const own = (unicorn(on.uni) || unicorn('pearl')).own, set = k => on[k] === 'own' || on[k] === 'plain' ? own[k] : find(`${k}:${on[k]}`)?.set, coat = set('coat'), mane = set('mane'), horn = set('horn'), hoof = set('hoof'); if (mane && !manes.has(mane)) manes.set(mane, { ...mane, base: c(mane.base), streaks: mane.streaks.map(c) });
+    return { coat: { ...coat, a: c(coat?.a || '#ffffff'), b: coat?.b && c(coat.b) }, mane: mane ? manes.get(mane) : MANE, horn: horn ? { ...horn, groove: c(horn.groove), main: c(horn.main) } : HORN, hoof: hoof ? { a: c(hoof.a), k: 1 } : { a: [1, 1, 1], k: 0 } };
+  }
   async put(on) {
-    const own = (unicorn(on.uni) || unicorn('pearl')).own, set = k => on[k] === 'own' || on[k] === 'plain' ? own[k] : find(`${k}:${on[k]}`)?.set, u = this.uni, coat = set('coat'), mane = set('mane'), horn = set('horn'), hoof = set('hoof'); this.now = { ...on }; if (mane && !manes.has(mane)) manes.set(mane, { ...mane, base: c(mane.base), streaks: mane.streaks.map(c) });
-    u.paint({ coat: { ...coat, a: c(coat?.a || '#ffffff'), b: coat?.b && c(coat.b) }, mane: mane ? manes.get(mane) : MANE, horn: horn ? { ...horn, groove: c(horn.groove), main: c(horn.main) } : HORN, hoof: hoof ? { a: c(hoof.a), k: 1 } : { a: [1, 1, 1], k: 0 } });
+    const own = (unicorn(on.uni) || unicorn('pearl')).own, set = k => on[k] === 'own' || on[k] === 'plain' ? own[k] : find(`${k}:${on[k]}`)?.set, u = this.uni; this.now = { ...on }; u.paint(this.colours(on));
     const w = set('wings') || null; if (w !== this.w) { this.w = w; this.wings.wear(w); } u.tuck(!!set('crown')); await this.wear.dress(Object.fromEntries(SLOTS.map(k => [k, set(k) || null])));
   }
   // rider: { rider: 'mei', gown: 'sky', … }, or nobody

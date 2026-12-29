@@ -20,7 +20,8 @@ not part of the game.
 
 ------------------------------------------------------------------------
 Moss scan
-ambientCG (ambientcg.com), CC0 1.0 public domain: Moss003.
+ambientCG (ambientcg.com), CC0 1.0 public domain: Moss003, and for the rose
+leaves in the stable LeafSet022 and LeafSet023.
 
 ------------------------------------------------------------------------
 Drawing library: three.js, https://threejs.org
