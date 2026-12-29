@@ -9,7 +9,7 @@ export class UI {
     this.stage = $('#stage'); this.on = {}; this.view = 'load'; this.back = 'title'; this.since = 0; this.coarse = coarse; this.n = -1; this.d = -1; this.s = -1; this.spot = [0, 0, 12];
     this.input(coarse);
     const set = (id, name, opts) => `<div><span>${name}</span>${opts.map(([v, t]) => `<button data-do="${id}" data-v="${v}">${t}</button>`).join('')}</div>`;
-    for (const s of document.querySelectorAll('.set')) s.innerHTML = set('sound', 'Sound', [['1', 'On'], ['0', 'Off']]) + set('music', 'Music', [['1', 'On'], ['0', 'Off']]) + set('quality', 'Picture', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']]) + '<p>Changing the picture setting reloads the game.</p><p class="rate"></p>';
+    for (const s of document.querySelectorAll('.set')) s.innerHTML = set('sound', 'Sound', [['1', 'On'], ['0', 'Off']]) + set('music', 'Music', [['1', 'On'], ['0', 'Off']]) + set('quality', 'Picture', [['auto', 'Auto'], ['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra'], ...(coarse ? [] : [['max', 'Max']])]) + '<p>Changing the picture setting reloads the game.</p><p class="rate"></p>';
     if (document.fullscreenEnabled) $('#full').hidden = false;
     this.stage.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) { this.act(b.dataset.do, b.dataset.v); b.blur(); } });
   }

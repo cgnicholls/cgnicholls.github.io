@@ -33,7 +33,7 @@ export const MOODS = [
     { from: { FOG: [.38, .56, .86], GLOW: [.32, .44, .52], A: [.28, .36, .52], G: [.50, .68, 1.05], B: [1.0, 1.25, 1.7], k: 1.6, sun: .5 } }),
 ];
 // at home in the stable: its light comes from stable.js, once that is there
-export const HOME = { ...at(HALLS), name: 'The stable', SUN: [8.7, 7.7, 6.0], FOG: [.50, .46, .44], GLOW: [.10, .08, .05], FD: .0006, mote: [0, 0, 0, .001], fall: [1e9, 1, .85], sky: [[1.10, 1.45, 1.75], [1.95, 1.75, 1.80], [2.0, 1.85, 1.85]], A: [5.6, 4.9, 4.2], G: [1.75, 1.85, 2.25], R: [2.1, 2.05, 2.15], grade: { expo: .47, bloom: .070, sat: 1.12, con: .54 } };
+export const HOME = { ...at(HALLS), name: 'The stable', SUN: [8.7, 7.7, 6.0], FOG: [.50, .46, .44], GLOW: [.10, .08, .05], FD: .0006, mote: [0, 0, 0, .001], fall: [1e9, 1, .85], sky: [[1.10, 1.45, 1.75], [1.95, 1.75, 1.80], [2.0, 1.85, 1.85]], A: [5.6, 4.9, 4.2], G: [1.75, 1.85, 2.25], R: [2.1, 2.05, 2.15], grade: { expo: .43, bloom: .070, sat: 1.12, con: .54 } };
 export const mood = (t, lap) => lap === 'home' ? (t === HALLS ? HOME : MOODS[0][t]) : MOODS[(lap || 0) % MOODS.length][t], apply = (T, c) => [T[0] * c[0] + T[1] * c[1] + T[2] * c[2], T[3] * c[0] + T[4] * c[1] + T[5] * c[2], T[6] * c[0] + T[7] * c[1] + T[8] * c[2]];
 const SET = [['uAU', 'AU'], ['uAS', 'AS'], ['uAF', 'AF'], ['uAB', 'AB'], ['uAD', 'AD'], ['uSunC', 'SUN'], ['uFogC', 'FOG'], ['uFogS', 'GLOW'], ['uCA', 'A'], ['uCG', 'G'], ['uCB', 'B'], ['uRibK', 'R']];
 // lay the mood of one place over the numbers that the shaders read
