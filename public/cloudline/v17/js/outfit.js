@@ -69,6 +69,9 @@ export const KINDS = [
     item('gold', 'Golden wings', 450, { root: '#fff8e6', mid: '#ffe3a0', tip: '#e8a020', sheen: ['#ffd060', .5] }),
     item('night', 'Night wings', 500, { root: '#4a3fa8', mid: '#2b2a78', tip: '#a9b8ff', sheen: ['#9fb4ff', .45] }),
     item('rainbow', 'Rainbow wings', 600, { root: '#ffffff', mid: '#ffffff', tip: '#ffffff', bow: 1 })] },
+  { id: 'trail', name: 'Magic trail', items: [ // see trail.js. Last, so that the older pictures stay where they are on their sheet
+    item('none', 'None', 0, null),
+    item('dust', 'Fairy dust', 80, {}), item('hearts', 'Hearts', 120, {}), item('stars', 'Shooting stars', 120, {}), item('flowers', 'Flowers', 120, {}), item('bubbles', 'Bubbles', 150, {}), item('snow', 'Snowflakes', 150, {}), item('butterflies', 'Butterflies', 220, {})] },
 ];
 // --- the unicorns: each has a coat, mane, horn and hooves of her own, and keeps her own outfit ----------------------------------------------
 const set = (kind, id) => KINDS.find(k => k.id === kind).items.find(t => t.id === id).set, U = (id, name, level, coat, mane, horn, hoof = null) => ({ id, name, level, own: { coat, mane, horn, hoof } });
@@ -86,6 +89,7 @@ export const UNICORNS = [
 ];
 // --- the riders, and what they can wear -----------------------------------------------------------------------------------------------------
 const f = (shape, main, light, skirt, metal, white, boot, bead, gem) => ({ shape, pal: [main, light, skirt, metal, white, boot, bead, gem] }), G = '#f0b64a', S = '#e4eaf2', her = (id, name, price, set) => ({ ...item(id, name, price, set), who: 'f' }), his = (id, name, price, set) => ({ ...item(id, name, price, set), who: 'm' });
+const cape = (kind, metal, gem, col, mantle) => ({ kit: 'cape', kind, col, mantle, pal: [W, W, W, metal, W, gem, W, gem] }), fly = (kind, metal, gem, col) => ({ kit: 'fairy', kind, col, pal: [W, W, W, metal, W, gem, W, gem] }); // kinds and colours are explained in back.js
 export const WARDROBE = [
   { id: 'gown', name: 'Outfit', items: [
     item('own', 'Own', 0, null),
@@ -93,7 +97,15 @@ export const WARDROBE = [
     her('sun', 'Sunshine gown', 90, f('rose', '#c96f12', '#fff3cf', '#ffc94a', '#fff0b8', '#fffaf0', '#7a4a2a', '#fff4ea', '#ff7a5a')), her('snow', 'Snow gown', 120, f('rose', '#e9eef8', '#ffffff', '#f4f8ff', S, '#ffffff', '#cfd8e6', '#ffffff', '#8fd0ff')), her('night', 'Midnight gown', 160, f('rose', '#141a4e', '#c9d4ff', '#27348f', S, '#e6ecff', '#1c1a30', '#ffffff', '#9fd0ff')),
     her('ride', 'Riding coat', 90, f('habit', '#7a1a34', '#fff0e2', '#c2a27a', G, '#3a1c18', '#2a1512', '#ffffff', '#ffd0e0')), her('ridesky', 'Blue riding coat', 90, f('habit', '#1f4a8c', '#eef6ff', '#8fa3c4', S, '#26324a', '#1c2030', '#ffffff', '#bfe4ff')),
     his('royal', 'Royal blue', 60, f('royal', '#1c3c98', '#f4ead8', '#c9a878', G, '#4a2a1c', '#2a1712', '#c01f36', '#dff0ff')), his('scarlet', 'Scarlet guard', 60, f('royal', '#b01224', '#fff3e0', '#23283c', G, '#2a1a16', '#17100e', '#1c3c98', '#ffffff')), his('white', 'White and gold', 120, f('royal', '#eef0f4', '#e9d3a0', '#a8834e', G, '#8a5a2a', '#5a3a22', '#2f7fd0', '#ffe0a0')),
-    his('forest', 'Forest tunic', 60, f('forest', '#2f6a38', '#e8dcc0', '#6a5038', '#d9a441', '#4a2a1a', '#3a2216', '#8a5a2a', '#ffe9b0')), his('autumn', 'Autumn tunic', 60, f('forest', '#a1491c', '#f2e0bd', '#4a3a30', '#e0a83c', '#3a2014', '#2c1a12', '#7a4a22', '#ffd890')), his('night', 'Midnight coat', 160, f('tails', '#161c50', '#dfe6ff', '#7c86b4', S, '#1c1a2c', '#12101c', '#ffffff', '#9fd0ff')), his('plum', 'Plum coat', 120, f('tails', '#5a1a56', '#ffeefc', '#8a6a94', G, '#2c1428', '#1c0f1a', '#ffffff', '#ffc2ec'))] },
+    his('forest', 'Forest tunic', 60, f('forest', '#2f6a38', '#e8dcc0', '#6a5038', '#d9a441', '#4a2a1a', '#3a2216', '#8a5a2a', '#ffe9b0')), his('autumn', 'Autumn tunic', 60, f('forest', '#a1491c', '#f2e0bd', '#4a3a30', '#e0a83c', '#3a2014', '#2c1a12', '#7a4a22', '#ffd890')), { ...his('late', 'Midnight coat', 160, f('tails', '#161c50', '#dfe6ff', '#7c86b4', S, '#1c1a2c', '#12101c', '#ffffff', '#9fd0ff')), with: 'gown:night' }, his('plum', 'Plum coat', 120, f('tails', '#5a1a56', '#ffeefc', '#8a6a94', G, '#2c1428', '#1c0f1a', '#ffffff', '#ffc2ec'))] },
+  { id: 'back', name: 'Capes and wings', items: [
+    item('none', 'None', 0, null),
+    item('roses', 'Rose cape', 90, cape(2, G, '#e0407a', ['#f6c3d2', '#e58aa8', '#fff0f4', '#b81f52', '#5c9a58', G])), item('leaves', 'Forest cape', 90, cape(3, G, '#58c46f', ['#2f6e3f', '#123a24', '#c4a86a', '#74b548', '#a9cf5a', '#e6b450'])), item('royal', 'Royal cape', 140, cape(0, G, '#c40f34', ['#a01228', '#6e0a1e', '#e9c98a', W, W, G], 1)),
+    item('stars', 'Starry cape', 160, cape(1, S, '#8fc4ff', ['#34349a', '#12123f', '#6a58b8', '#fff2c4', W, '#e8ecf6'])), item('rainbow', 'Rainbow cape', 200, cape(4, G, '#ff8ad0', ['#ff4f62', '#ff9440', '#fff4ee', '#ffdc4e', '#4fcf7c', '#3fa6ff'])),
+    item('fairy', 'Fairy wings', 180, fly(0, G, '#ff8ad0', ['#ffd3ee', '#b98cff', '#fff8ff', '#ff8fd4', W])), item('dew', 'Dewdrop wings', 180, fly(3, S, '#7fe3d0', ['#e4fff2', '#7fdccb', '#f6fff9', '#55bdf0', W])), item('blue', 'Blue butterfly', 220, fly(1, S, '#2f8fff', ['#2a62ff', '#1fc0ff', '#0a1236', '#080c26', W])), item('sunset', 'Sunset butterfly', 220, fly(2, G, '#ff7a24', ['#ffb93a', '#ff6414', '#1a0a06', '#140806', '#fff2dc']))] },
+  { id: 'style', name: 'Hairstyle', items: [
+    item('own', 'Own', 0, null), her('waves', 'Long waves', 50, { hair: 'long' }), her('fringe', 'Straight with a fringe', 50, { hair: 'fringe' }), her('plait', 'Long plait', 60, { hair: 'plait' }), her('bun', 'Round bun', 60, { hair: 'bun' }), her('bunches', 'Two bunches', 70, { hair: 'bunches' }), her('curls', 'Cloud of curls', 80, { hair: 'curls' }),
+    his('swept', 'Swept over', 50, { hair: 'swept' }), his('loose', 'Loose waves', 50, { hair: 'waves' }), his('twists', 'Short twists', 60, { hair: 'twists' }), his('mop', 'Curly mop', 70, { hair: 'mop' })] },
   { id: 'dye', name: 'Hair colour', items: [
     item('own', 'Own', 0, null), item('gold', 'Golden', 40, ['#a5732f', '#f0cb7c', '#fff0c0']), item('copper', 'Copper', 40, ['#5a240e', '#b8551f', '#e89a4a']), item('brown', 'Chestnut', 40, ['#2c1810', '#6a3f26', '#96643c']), item('raven', 'Raven', 40, ['#0d0b0f', '#2a2630', '#4a4456']), item('silver', 'Silver', 60, ['#7d869a', '#dfe5f0', '#ffffff']),
     item('rose', 'Rose', 60, ['#b8386e', '#ff86b4', '#ffd0e2']), item('sea', 'Sea blue', 60, ['#1a5f9a', '#4fb8ea', '#bff0ff']), item('violet', 'Violet', 60, ['#4a2496', '#9a62f0', '#dcc2ff']), item('dusk', 'Sunset', 120, ['#8a1f5a', '#ff7a4a', '#ffd66a'])] },
@@ -131,10 +143,10 @@ const tally = (o, to) => { for (const [k, v] of Object.entries(o || {}).slice(0,
 export function clean(r) {
   const o = fresh(tidyName(r?.name)); if (!r || typeof r !== 'object') return o; o.got = tally(r.got, o.got); o.xp = tally(r.xp, o.xp); if (!r.xp && total(o.got)) o.xp.before = total(o.got) * 12; // from before there were levels: about as far as those stars took
   o.own = [...new Set(Array.isArray(r.own) ? r.own : [])].filter(k => typeof k === 'string' && ALL.has(k)).sort(); const worn = (kinds, w, who) => { const q = {}; for (const k of kinds) { const t = w?.[k.id], x = typeof t === 'string' && ALL.get(`${k.id}:${t}`); if (x && has(o, x.key) && (!x.who || x.who === who)) q[k.id] = t; } return q; };
-  const wears = r.wears && typeof r.wears === 'object' ? r.wears : { pearl: r.wear }; for (const u of UNICORNS) { const w = worn(KINDS, wears[u.id]); if (Object.keys(w).length) o.wears[u.id] = w; } for (const x of RIDERS) { const w = x.kind && worn(WARDROBE, r.dress?.[x.id], x.kind); if (w && Object.keys(w).length) o.dress[x.id] = w; } o.wear = { ...o.wears.pearl };
+  const wears = r.wears && typeof r.wears === 'object' ? r.wears : { pearl: r.wear }; for (const u of UNICORNS) { const w = worn(KINDS, wears[u.id]); if (Object.keys(w).length) o.wears[u.id] = w; } for (const x of RIDERS) { const d = r.dress?.[x.id], w = x.kind && worn(WARDROBE, x.kind === 'm' && d?.gown === 'night' ? { ...d, gown: 'late' } : d, x.kind); if (w && Object.keys(w).length) o.dress[x.id] = w; } o.wear = { ...o.wears.pearl };
   const u = unicorn(r.uni), x = rider(r.rider); if (u && open(o, u)) o.uni = u.id; if (x && open(o, x)) o.rider = x.id; o.seen = Math.max(1, num(r.seen, 99)); o.at = num(r.at, 4e12); for (const k of ['best', 'bestKids', 'runs']) o[k] = num(r[k], 1e6); return o;
 }
-export const has = (r, key) => { const t = ALL.get(key); return !!t && (!t.price || r.own.includes(key)); };
+export const has = (r, key) => { const t = ALL.get(key); return !!t && (!t.price || r.own.includes(key) || (!!t.with && r.own.includes(t.with))); }; // the midnight coat once shared its name with the midnight gown: whoever bought one has both
 export const stars = r => Math.max(0, GIFT + total(r.got) - r.own.reduce((a, k) => a + (ALL.get(k)?.price || 0), 0));
 // two copies of one player, from two devices, made into one
 export function merge(a, b) {
@@ -144,10 +156,10 @@ export function merge(a, b) {
 // who goes out, and in what. An outfit names a thing of every kind; "own" is what they were born with
 export const steed = r => unicorn(r.uni) || UNICORNS[0], ridden = r => rider(r.rider) || RIDERS[1];
 export const outfit = (r, id = steed(r).id) => ({ uni: id, ...Object.fromEntries(KINDS.map(k => [k.id, r.wears?.[id]?.[k.id] || k.items[0].id])) });
-export const attire = (r, id = ridden(r).id) => ({ rider: id, ...Object.fromEntries(WARDROBE.map(k => [k.id, r.dress?.[id]?.[k.id] || 'own'])) });
+export const attire = (r, id = ridden(r).id) => ({ rider: id, ...Object.fromEntries(WARDROBE.map(k => [k.id, r.dress?.[id]?.[k.id] || k.items[0].id])) });
 // the same for the drawing: which shapes and colours. Nothing for no rider
 export function look(on) {
-  const x = rider(on.rider); if (!x?.kind) return null; const get = k => on[k] && on[k] !== 'own' ? ALL.get(`${k}:${on[k]}`)?.set : x.own[k], g = get('gown') || x.own.gown, t = get('tiara'); return { kind: x.kind, head: x.head, hair: x.hair, wear: g.shape, crown: t?.shape || '', pal: { gown: g.pal, crown: t?.pal || [] }, face: x.face, dye: get('dye') || x.own.dye };
+  const x = rider(on.rider); if (!x?.kind) return null; const get = k => on[k] && on[k] !== 'own' ? ALL.get(`${k}:${on[k]}`)?.set : x.own[k], g = get('gown') || x.own.gown, t = get('tiara'), b = get('back'); return { kind: x.kind, head: x.head, hair: (on.style && on.style !== 'own' && ALL.get(`style:${on.style}`)?.set.hair) || x.hair, wear: g.shape, crown: t?.shape || '', back: b && { kit: b.kit, kind: b.kind, col: b.col, mantle: !!b.mantle }, pal: { gown: g.pal, crown: t?.pal || [], cape: b?.pal || [] }, face: x.face, dye: get('dye') || x.own.dye };
 }
 // a run's stars: one for every twenty metres, one for every four flowers, and a present for a new best. The page says so too: index.html
 export const won = (m, flowers) => ({ way: Math.floor(m / 20), bunch: Math.floor(flowers / 4) });
