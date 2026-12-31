@@ -14,8 +14,8 @@ roof_slates_02.
 
 ------------------------------------------------------------------------
 Voice
-A computer voice, not a person: Piper's "cori" (British English), trained by Bryce
-Beattie on public-domain recordings from LibriVox (librivox.org).
+A computer voice, not a person: "Isabella" (British English) from Kokoro-82M by hexgrad
+(huggingface.co/hexgrad/Kokoro-82M), Apache License 2.0. Word sounds from misaki, by the same author.
 
 ------------------------------------------------------------------------
 Drawing library: three.js, https://threejs.org

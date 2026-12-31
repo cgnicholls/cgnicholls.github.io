@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <title>The Harbour</title>
 <!-- Unlisted on purpose: nothing else on the site links here, and search engines are asked to leave it out.
-     The game's own files are in v10/. To release a change, give that folder the next number, so that no browser
+     The game's own files are in v11/. To release a change, give that folder the next number, so that no browser
      ever mixes old files with new ones.
      There is no private data here. A guest's visit stays in their own browser until the page is closed. -->
-<base href="v10/">
+<base href="v11/">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-eOa9gD1hqVcsf7rqro3lxVYrW9G88VJZH5C9O34wQQk='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://game-saves-production.up.railway.app; base-uri 'self'; form-action 'none'">
-<meta name="description" content="Games with furry animals at a harbour, for young children: patterns, memory, stories, sharing, shapes and sounds. Plays in the browser, made for an iPad.">
+<meta name="description" content="Games with furry animals at a harbour, in two groups: patterns, memory, shapes and sounds for ages 3 to 5, and reading, spelling, clocks and puzzles for ages 5 to 8. Plays in the browser, made for an iPad.">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="saves" content="https://game-saves-production.up.railway.app">
@@ -19,7 +19,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="The Harbour">
 <meta property="og:title" content="The Harbour">
-<meta property="og:description" content="Games with furry animals at a harbour, for young children: patterns, memory, stories, sharing, shapes and sounds. Plays in the browser, made for an iPad.">
+<meta property="og:description" content="Games with furry animals at a harbour, in two groups: patterns, memory, shapes and sounds for ages 3 to 5, and reading, spelling, clocks and puzzles for ages 5 to 8. Plays in the browser, made for an iPad.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://cgnicholls.github.io/harbour/">
 <meta property="og:image" content="https://cgnicholls.github.io/harbour/share.jpg">
@@ -41,10 +41,11 @@
 <button class="round" id="homeB" data-go="home" aria-label="Back to all the games"><svg viewBox="0 0 24 24"><path d="M3.5 11.5 12 4l8.5 7.5M6 10v9.5h4.5V14h3v5.5H18V10"/></svg></button>
 <button class="round" id="sayB" aria-label="Say it again"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11"/></svg></button>
 
-<main id="harbour" class="scroll"><header><h1>The Harbour</h1><div id="crew" role="group" aria-label="Who is playing"></div></header><div id="cards"></div><footer><button class="wood" id="whoB" data-go="who">Who’s playing?</button><p id="lampL"></p><button id="grownB" aria-label="Grown-ups: press and hold">Grown-ups<small>press and hold</small></button></footer></main>
+<main id="harbour" class="scroll"><header><h1>The Harbour</h1><div id="crew" role="group" aria-label="Who is playing"></div><button class="wood" id="gemB" data-go="gems" hidden></button></header><div id="cards"></div><footer><button class="wood" id="whoB" data-go="who">Who’s playing?</button><p id="lampL"></p><button id="grownB" aria-label="Grown-ups: press and hold">Grown-ups<small>press and hold</small></button></footer></main>
 
-<section class="panel sheet" id="end"><h2 id="endH"></h2><ul id="endL"></ul><button class="go" id="againB">Play again</button><button class="wood" data-go="home">All the games</button></section>
-<section class="panel sheet" id="who"><h2>Who’s playing?</h2><div id="names"></div><form id="newF"><label for="newN">Someone new</label><input id="newN" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button class="go">Start</button></form></section>
+<section class="panel sheet" id="end"><h2 id="endH"></h2><ul id="endL"></ul><div id="gift" hidden></div><button class="go" id="againB">Play again</button><button class="wood" data-go="home">All the games</button></section>
+<section class="panel sheet" id="who"><h2>Who’s playing?</h2><div id="names"></div><form id="newF"><label for="newN">Someone new</label><input id="newN" maxlength="16" autocomplete="off" autocapitalize="words" enterkeyhint="done"><fieldset><legend>Which games?</legend><label><input type="radio" name="side" value="little" checked><span><b>Ages 3 to 5</b>Stories, patterns, listening, shapes</span></label><label><input type="radio" name="side" value="big"><span><b>Ages 5 to 8</b>Reading, spelling, clocks, puzzles</span></label></fieldset><button class="go">Start</button></form></section>
+<section class="panel" id="gems"><button class="wood" data-go="home">Back to the games</button><h2 id="gemH"></h2><div id="gemL" class="scroll"></div></section>
 <section class="panel sheet" id="login"><h2>Log in</h2><p>Log in to choose who is playing and keep progress from one day to the next. Guests can play without it.</p><form id="logF"><input name="username" value="family" autocomplete="username" hidden><label for="logP">Family password</label><input id="logP" type="password" name="password" maxlength="200" autocomplete="current-password" enterkeyhint="go"><p id="logT" role="status"></p><button class="go">Log in</button></form><button class="wood" data-go="home">Play as a guest</button></section>
 <section class="panel" id="grown"><button class="wood" data-go="home">Back to the games</button><div id="gBody" class="scroll"></div></section>
 <div id="load" hidden><p class="name" id="loadN"></p><div id="rail"><i id="bar"></i></div><p id="loadT">Getting the harbour ready…</p></div>
