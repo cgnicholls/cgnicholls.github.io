@@ -1,0 +1,20 @@
+// Treasures: she chooses one after every game. The harbour and Ferry share this file, so the ending is the same in both.
+// `wins` has a line for every finished game: empty until she has chosen, then the treasure's name. Nothing is lost if she
+// leaves before choosing, or if two devices save at the same time. `gems` says when each treasure was first won.
+export const GEMS = { uni: 'A white unicorn', unir: 'A rainbow unicorn', carousel: 'A unicorn carousel', globe: 'A unicorn snow globe', castle: 'A fairy castle', crown: 'A gold crown', crownp: 'A pink sparkly crown', crownr: 'A rainbow star crown', crownice: 'An ice crown', tiara: 'A silver tiara', flowers_w: 'A crown of flowers', horn: 'A unicorn horn', bow: 'A big pink bow', boppers: 'Bobbing stars', party: 'A party hat', wings: 'Fairy wings', wand: 'A magic wand', jewels: 'A jewellery box', pearl: 'A shell with a pearl', crystals: 'Pink crystals', roses: 'Pink roses', cupcakes: 'A tower of cupcakes', sundae: 'An ice cream sundae', lollies: 'A pot of lollipops', teapot: 'A pink teapot', lantern: 'A pink lantern', rainbow: 'A rainbow', moon: 'A sleepy moon', stars: 'Glitter stars', hearts: 'Sparkly hearts', balloons: 'Heart balloons', butterflies: 'Butterflies', mirror: 'A pink glitter ball', wreath: 'A heart of roses', pompoms: 'Paper pompoms', ring: 'A pink lifebuoy' };
+const own = (k, id) => k?.gems?.[id] && k.wins?.[k.gems[id]] !== id ? 1 : 0; // from before `wins` was kept
+export const count = (k, id) => own(k, id) + Object.values(k?.wins || {}).filter(v => v === id).length, total = k => Object.keys(GEMS).reduce((n, id) => n + count(k, id), 0), owed = k => Object.keys(k?.wins || {}).filter(w => !k.wins[w]);
+/** A finished game: 'h' for the harbour's own games, 'f' for Ferry. */
+export const win = (k, from, at = Date.now()) => { (k.wins ??= {})[from + at] = ''; };
+/** Two copies of one child's record: keep every finished game, and every choice. */
+export function both(a, b) { const w = { ...a?.wins }; for (const [s, v] of Object.entries(b?.wins || {})) w[s] ||= v; return w; }
+/** Once, for games finished before this: one treasure for everybody, and up to three if more were lost. */
+export function makeGood(k) { const w = k.wins ??= {}, ks = Object.keys(w); if ('c1' in w) return false; const made = Object.values(k.games || {}).reduce((n, g) => n + (g.trips || 0), 0); if (!made) return false; const had = Object.keys(k.gems || {}).filter(id => own(k, id)).length + ks.filter(s => s[0] === 'h').length; for (let i = 1; i <= Math.min(3, Math.max(1, made - had)); i++) w['c' + i] = ''; return true; }
+const mix = a => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
+/** Three to choose from. `o.kid()` is the live record, `o.change(f)` alters and saves it, and `o.say(...)` takes voice lines. */
+export function offer(box, o) {
+  const k = o.kid(); if (!k || !owed(k).length) { box.hidden = true; return false; } box.hidden = false; delete box.dataset.done; const fresh = Object.keys(GEMS).filter(id => !count(k, id)), three = mix(fresh.length >= 3 ? fresh : [...fresh, ...mix(Object.keys(GEMS).filter(id => !fresh.includes(id))).slice(0, 3 - fresh.length)]).slice(0, 3);
+  const p = document.createElement('p'), r = document.createElement('div'); p.textContent = 'Choose a treasure to keep'; r.className = 'three'; for (const id of three) { const b = document.createElement('button'); b.className = 'gem'; b.append(o.pic('d_' + id)); b.setAttribute('aria-label', GEMS[id]);
+    b.onclick = () => { if (box.dataset.done) return; box.dataset.done = 1; let left = 0; o.change(k => { const s = owed(k).sort((x, y) => +x.slice(1) - +y.slice(1))[0]; if (s) { k.wins[s] = id; (k.gems ??= {})[id] ??= s; } left = owed(k).length; }); o.chime(); r.querySelectorAll('.gem').forEach(x => x.classList.add(x === b ? 'mine' : 'off')); p.textContent = `${GEMS[id]}: yours to keep!`; o.say('g.' + id, 'c.keep'); if (left) setTimeout(() => { if (box.isConnected && p.isConnected && o.still()) { offer(box, o); o.say('c.gift'); } }, 3600); }; r.append(b); }
+  box.replaceChildren(p, r); return true;
+}
