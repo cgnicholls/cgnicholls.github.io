@@ -1,18 +1,20 @@
 // Saving for the copy on the website. The website itself holds nobody's progress.
 // A guest's visits last until the page is closed. After logging in, progress lives on a separate, password-checked
 // server, with a working copy in this browser that is wiped on logging out.
+import { TEST, testing } from './testing.js';
 import { merge, fresh } from './orders.js';
-const HOME = 'shop-home-v1', VISIT = 'shop-visit-v1', AT = (document.querySelector('meta[name=saves]')?.content || '').trim().replace(/\/$/, ''), $ = i => document.getElementById(i);
+const HOME = 'shop-home-v1', VISIT = TEST ? 'shop-testing-v1' : 'shop-visit-v1', AT = TEST ? '' : (document.querySelector('meta[name=saves]')?.content || '').trim().replace(/\/$/, ''), $ = i => document.getElementById(i);
 let token = null, revs = {}, sent = {}, get, news, forced, busy = false, again = false, joined = false, online = false;
 const pack = k => JSON.stringify({ ...k, log: k.log.slice(-1500) }), good = id => /^k[a-z0-9]{1,23}$/.test(id);
+export { TEST, testing };
 export const server = !!AT, guest = () => !token;
-const visitor = () => ({ who: 'guest', kids: { guest: fresh('Guest'), big: fresh('Guest', 'till') }, gone: {} });
+const visitor = () => ({ who: 'guest', kids: { guest: { ...fresh('Guest'), ...(TEST && { visits: 12 }) }, big: { ...fresh('Guest', 'till'), ...(TEST && { open: 99, purse: 5000 }) } }, gone: {} }); // a tester has every level and plenty to spend
 export function read() {
   if (AT) try { const h = JSON.parse(localStorage.getItem(HOME)); if (h?.token) { token = h.token; revs = h.revs || {}; return h.all; } } catch {}
   let v; try { v = JSON.parse(sessionStorage.getItem(VISIT)); } catch {} return v?.kids?.guest && v.kids.big ? v : visitor();
 }
 export function write(all) { if (token) localStorage.setItem(HOME, JSON.stringify({ token, revs, all })); else sessionStorage.setItem(VISIT, JSON.stringify(all)); }
-export const note = ok => token ? (online ? 'You are logged in. Progress is saved to your own server, and is there on any device where you log in.' : 'You are logged in, but the server can’t be reached. Progress is safe on this device and will be sent when it can be.') : `You are playing as a guest. Nothing is sent anywhere, and this visit is forgotten when you close the page.${ok ? '' : ' This browser is not letting the game save at all.'}`;
+export const note = ok => TEST ? 'You are testing. Nothing is saved or sent anywhere.' : token ? (online ? 'You are logged in. Progress is saved to your own server, and is there on any device where you log in.' : 'You are logged in, but the server can’t be reached. Progress is safe on this device and will be sent when it can be.') : `You are playing as a guest. Nothing is sent anywhere, and this visit is forgotten when you close the page.${ok ? '' : ' This browser is not letting the game save at all.'}`;
 const ask = async (method, p, b) => { const r = await fetch(AT + p, { method, headers: { ...(token && { authorization: 'Bearer ' + token }), ...(b && { 'content-type': 'application/json' }) }, body: b && JSON.stringify(b), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' }); return { code: r.status, ...(await r.json().catch(() => ({}))) }; };
 const swap = to => { const all = get(); all.who = to.who; all.kids = to.kids; all.gone = {}; };
 /** `getAll` gives the live record; `onNews` runs when something newer has arrived; `goHome` when the player has changed. */

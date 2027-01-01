@@ -80,3 +80,7 @@ h2{font-size:clamp(28px,calc(var(--s)*4),46px);line-height:1.1;text-align:center
 @media(max-height:520px){#sum{font-size:38px}#ask{font-size:17px;min-height:1.7em;padding-bottom:.6em}#sign{padding-top:14px}#title{grid-template-columns:auto;gap:6px;top:4px}h1{font-size:64px}.sheet{gap:8px;padding:14px 24px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition-duration:.01s!important}}
 @media(orientation:portrait){:root{--s:min(1.42vw,1vh)}#title{width:min(94vw,640px)}}
+/* testing mode, for grown-ups */
+#testP{position:fixed;z-index:60;left:calc(env(safe-area-inset-left,0px) + 12px);top:calc(var(--t) + 88px);display:flex;align-items:center;gap:8px;padding:5px 5px 6px 14px;border-radius:99px;background:#5b2a86;color:#fff;font-size:17px;box-shadow:0 0 0 3px #fff,0 6px 12px #0006}#testP button{min-height:38px;padding:3px 14px 5px;border-radius:99px;background:#fff;color:#5b2a86;font:inherit;font-weight:700}[data-at=grown] #testP,[data-at=load] #testP{display:none}
+.testing{display:flex;align-items:center;gap:16px;justify-content:space-between;background:#efe3f8;border-radius:16px;padding:10px 16px;margin:0 0 16px}.testing p{margin:0}.testing button{flex:none;min-height:48px;padding:8px 20px 10px;border-radius:14px;background:#5b2a86;color:#fff;font:inherit;font-weight:700}
+@media(max-width:560px){.testing{flex-direction:column;align-items:stretch}#testP{top:calc(var(--t) + 62px)}}

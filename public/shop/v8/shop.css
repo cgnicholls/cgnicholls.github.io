@@ -69,3 +69,5 @@
 #payI:empty{display:none}#payI img{height:clamp(60px,12vmin,110px)}
 @media(max-width:700px){#catT button{font-size:14px;min-width:70px}#catT img{width:58px}}
 @media(prefers-reduced-motion:reduce){.hung,.string.lit,.tw,.bub{animation:none}.tw{opacity:.55}.bub{opacity:0}}
+#testP{top:calc(var(--t) + var(--aw,60px) + 84px)}
+@media(orientation:portrait) and (min-width:561px){#testP{top:calc(var(--t) + var(--aw,60px) + 92px)}}

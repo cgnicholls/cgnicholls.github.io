@@ -1,18 +1,20 @@
 // Saving for the copy on the website. The website itself holds nobody's progress.
 // A guest's sums last until the page is closed. After logging in, progress lives on a separate, password-checked
 // server, with a working copy in this browser that is wiped on logging out.
-import { merge, fresh } from './learn.js';
-const HOME = 'ferry-home-v1', VISIT = 'ferry-visit-v1', AT = (document.querySelector('meta[name=saves]')?.content || '').trim().replace(/\/$/, ''), $ = i => document.getElementById(i);
+import { TEST, testing } from './testing.js';
+import { merge, fresh } from './learn.js'; import { fresh as look } from './look.js';
+const HOME = 'ferry-home-v1', VISIT = TEST ? 'ferry-testing-v1' : 'ferry-visit-v1', AT = TEST ? '' : (document.querySelector('meta[name=saves]')?.content || '').trim().replace(/\/$/, ''), $ = i => document.getElementById(i);
 let token = null, revs = {}, sent = {}, get, news, forced, busy = false, again = false, joined = false, online = false;
 const pack = k => JSON.stringify({ ...k, log: k.log.slice(-1500) }), good = id => /^k[a-z0-9]{1,23}$/.test(id);
+export { TEST, testing };
 export const server = !!AT, guest = () => !token;
-const visitor = () => ({ who: 'guest', kids: { guest: fresh('Guest'), little: fresh('Guest', 'more') }, gone: {} }); // one for each game
+const all_ = k => TEST ? { ...k, open: 99 } : k, visitor = () => ({ who: 'guest', kids: { guest: all_(fresh('Guest')), little: { ...all_(fresh('Guest', 'more')), ...(TEST && { look: all_(look()) }) } }, gone: {} }); // one for each game
 export function read() {
   if (AT) try { const h = JSON.parse(localStorage.getItem(HOME)); if (h?.token) { token = h.token; revs = h.revs || {}; return h.all; } } catch {}
   let v; try { v = JSON.parse(sessionStorage.getItem(VISIT)); } catch {} return v?.kids?.guest && v.kids.little ? v : visitor();
 }
 export function write(all) { if (token) localStorage.setItem(HOME, JSON.stringify({ token, revs, all })); else sessionStorage.setItem(VISIT, JSON.stringify(all)); }
-export const note = ok => token ? (online ? 'You are logged in. Progress is saved to your own server, and is there on any device where you log in.' : 'You are logged in, but the server can’t be reached. Progress is safe on this device and will be sent when it can be.') : `You are playing as a guest. Nothing is sent anywhere, and these sums are forgotten when you close the page.${ok ? '' : ' This browser is not letting the game save at all.'}`;
+export const note = ok => TEST ? 'You are testing. Nothing is saved or sent anywhere.' : token ? (online ? 'You are logged in. Progress is saved to your own server, and is there on any device where you log in.' : 'You are logged in, but the server can’t be reached. Progress is safe on this device and will be sent when it can be.') : `You are playing as a guest. Nothing is sent anywhere, and these sums are forgotten when you close the page.${ok ? '' : ' This browser is not letting the game save at all.'}`;
 const ask = async (method, p, b) => { const r = await fetch(AT + p, { method, headers: { ...(token && { authorization: 'Bearer ' + token }), ...(b && { 'content-type': 'application/json' }) }, body: b && JSON.stringify(b), credentials: 'omit', cache: 'no-store', referrerPolicy: 'no-referrer' }); return { code: r.status, ...(await r.json().catch(() => ({}))) }; };
 const swap = to => { const all = get(); all.who = to.who; all.kids = to.kids; all.gone = {}; };
 /** `getAll` gives the live record; `onNews` runs when something newer has arrived; `goHome` when the player has changed. */
