@@ -17,7 +17,9 @@ import crates from './crates.js';
 import post from './post.js';
 import again from './again.js';
 import studio from './studio.js';
-export const GAMES = [...[story, captain, floors, next, missing, odd, fair, size, shape, sound, feel].map(g => Object.assign(g, { side: 'little' })), detective, lighthouse, times, crates, post, again, studio];
+import choc from './choc.js';
+import treasure from './treasure.js';
+export const GAMES = [...[story, captain, floors, next, missing, odd, fair, size, shape, sound, feel].map(g => Object.assign(g, { side: 'little' })), choc, treasure, detective, lighthouse, times, crates, post, again, studio];
 const FERRY = { id: 'ferry', name: 'Ferry', href: '../../ferry/' }, SHOP = { id: 'shop', name: 'Harbour Shop', href: '../../shop/' };
 export const ELSEWHERE = [{ ...FERRY, side: 'little', about: 'One more, one less, quick look' }, { ...SHOP, side: 'little', about: 'Fetch things, and decorate' }, { ...FERRY, side: 'big', about: 'Adding and taking away' }, { ...SHOP, side: 'big', about: 'Work the till, and decorate' }];
 /** Treasures to win, one after each game. The pictures are the shop's decorations. */
